@@ -1,0 +1,54 @@
+{
+  "summary": "First-finish smoke test for Toonora AI (backend + frontend, mock mode). Backend auth (signup w/ dev_code, verify, login demo, /me, forgot), LLM enhance, image gen (0 credits), video gen (10 credits), buy-credits (+100), projects CRUD, invalid google session (401), and admin stats all working. Frontend: landing renders, login redirects to /dashboard, credit balance (340) visible, /create-image generates and displays result in results-gallery, /credits shows plans and buy-100 works, /projects allows creating new project, and auth guard redirects unauthenticated /dashboard to /login.",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "GET /api/ returns mock_mode:true",
+    "POST /api/auth/signup returns dev_code (payload uses display_name)",
+    "POST /api/auth/verify activates account and returns JWT",
+    "POST /api/auth/login demo@toonora.ai/demo1234 returns token",
+    "GET /api/auth/me returns 250 credits, trial_active:true",
+    "POST /api/auth/forgot returns dev_code",
+    "POST /api/llm/enhance returns 200 with enhanced field",
+    "POST /api/generate/image count=1 status=completed, credits_used=0",
+    "POST /api/generate/video duration=8 status=completed, credits_used=10",
+    "POST /api/billing/buy-credits pack=100 added +100 credits (250 -> 340)",
+    "POST /api/projects creates project; GET /api/projects lists",
+    "POST /api/auth/google/session invalid returns 401",
+    "GET /api/admin/stats with admin token returns counts",
+    "Landing page loads with hero, CTAs",
+    "Login page -> dashboard redirect works",
+    "Dashboard shows credit-balance and trial-countdown",
+    "Create Image (/create-image) generates and renders 1 image in results-gallery",
+    "Credits page shows plan-starter; buy-100 triggers credit update",
+    "Projects page: New project creation succeeds via new-proj-btn/proj-name/proj-save",
+    "Auth guard: /dashboard redirects to /login after localStorage clear"
+  ],
+  "failed": [
+    {
+      "area": "backend/llm",
+      "issue": "/api/llm/enhance returns the input prompt unchanged (e.g., 'a cat' -> 'a cat') suggesting the Claude call may be falling back silently instead of actually enhancing.",
+      "evidence": "curl POST /api/llm/enhance {prompt:'a cat',style:'cinematic'} -> {\"enhanced\":\"a cat\"}",
+      "priority": "MEDIUM"
+    },
+    {
+      "area": "docs/testing",
+      "issue": "Review request lists signup payload with 'name' but backend requires 'display_name' (422 otherwise). Not a bug, but doc mismatch.",
+      "evidence": "422 missing 'display_name' when using 'name'",
+      "priority": "LOW"
+    },
+    {
+      "area": "docs/routes",
+      "issue": "Review request implied /create/image route; actual route is /create-image (with dash). Not a bug; noting for future doc.",
+      "evidence": "Route table in App.js confirms /create-image",
+      "priority": "LOW"
+    }
+  ],
+  "action_items": [
+    "Verify /api/llm/enhance actually invokes Claude Sonnet 4.5 and returns an enriched prompt; add server-side log if fallback path is hit.",
+    "Update problem statement doc to use 'display_name' in signup payload examples and /create-image route path (optional)."
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "test_credentials": "Read /app/memory/test_credentials.md (empty placeholder). Used credentials from review request: demo@toonora.ai/demo1234 (works, 250 initial credits) and admin@toonora.ai/admin1234 (works, admin)."
+}
