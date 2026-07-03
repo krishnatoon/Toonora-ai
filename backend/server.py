@@ -284,7 +284,7 @@ async def call_claude(system: str, user_msg: str, max_tokens: int = 800) -> str:
             api_key=EMERGENT_LLM_KEY,
             session_id=f"toonora-{uuid.uuid4()}",
             system_message=system,
-        ).with_model("anthropic", "claude-sonnet-4-5").with_max_tokens(max_tokens)
+        ).with_model("anthropic", "claude-sonnet-4-5")
         resp = await chat.send_message(UserMessage(text=user_msg))
         return str(resp)
     except Exception as e:
