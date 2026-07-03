@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { Home, ImageIcon, Video, Film, Layout, Users, FolderKanban, CreditCard, Settings as Cog, Sparkles, LogOut, Shield, Bell } from "lucide-react";
+import { Home, ImageIcon, Video, Film, Layout, Users, FolderKanban, CreditCard, Settings as Cog, Sparkles, LogOut, Shield, Bell, Key } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -66,10 +66,16 @@ export default function DashboardLayout() {
             </NavLink>
           ))}
           {user?.is_admin && (
-            <NavLink to="/admin" data-testid="nav-admin"
-              className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm ${isActive ? "bg-[#FA5252]/10 text-[#FA5252] border border-[#FA5252]/20" : "text-[#FA5252]/80 hover:bg-[#FA5252]/5"}`}>
-              <Shield size={16} /> Admin
-            </NavLink>
+            <>
+              <NavLink to="/admin" data-testid="nav-admin" end
+                className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm ${isActive ? "bg-[#FA5252]/10 text-[#FA5252] border border-[#FA5252]/20" : "text-[#FA5252]/80 hover:bg-[#FA5252]/5"}`}>
+                <Shield size={16} /> Admin
+              </NavLink>
+              <NavLink to="/admin/settings" data-testid="nav-admin-settings"
+                className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm ${isActive ? "bg-[#FA5252]/10 text-[#FA5252] border border-[#FA5252]/20" : "text-[#FA5252]/80 hover:bg-[#FA5252]/5"}`}>
+                <Key size={16} /> Integrations
+              </NavLink>
+            </>
           )}
         </nav>
         <div className="text-xs text-zinc-600 mt-4 border-t border-white/5 pt-4">

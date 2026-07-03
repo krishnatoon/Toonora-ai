@@ -67,6 +67,15 @@ Build "Toonora AI" — a full-stack, premium, dark creative-studio web app for A
 - Storyboard project export (mp4 stitching)
 - Character insertion into prompts
 
+## Update — Feb 2026 (Integrations & Admin Settings)
+- Added **Resend email delivery** structure with dev fallback (logs to console when disabled/no key)
+- Verification + password reset emails now go through `send_email()` helper (HTML templates included)
+- Added `.env` placeholders: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RECAPTCHA_SECRET`, `FFMPEG_PATH`, `SETTINGS_ENCRYPTION_KEY`
+- Added **integration_settings MongoDB collection** with encrypted API keys (Fernet symmetric encryption derived from `SETTINGS_ENCRYPTION_KEY`)
+- Added `/admin/settings` UI: 5 integration cards (Resend, fal.ai, Stripe, reCAPTCHA, MP4 export) with enable/disable toggles, encrypted key save, masked previews, test-connection buttons, clear-key action
+- Security: full keys never leave the server after save; only masked previews returned (first 4 + last 4 chars); env vars serve as read-only fallback
+
+
 ## Backlog (P2)
 - Rate limiting middleware (currently only daily count limits)
 - Content-safety moderation before generation

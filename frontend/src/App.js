@@ -20,6 +20,7 @@ import Projects from "@/pages/Projects";
 import Credits from "@/pages/Credits";
 import Settings from "@/pages/Settings";
 import Admin from "@/pages/Admin";
+import AdminSettings from "@/pages/AdminSettings";
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -59,6 +60,7 @@ function App() {
               <Route path="/credits" element={<Credits />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/admin" element={<AdminOnly><Admin /></AdminOnly>} />
+              <Route path="/admin/settings" element={<AdminOnly><AdminSettings /></AdminOnly>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

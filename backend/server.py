@@ -4,11 +4,12 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-import os, logging, uuid, jwt, bcrypt, asyncio, random, hashlib
+import os, logging, uuid, jwt, bcrypt, asyncio, random, hashlib, base64
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone, timedelta
+from cryptography.fernet import Fernet, InvalidToken
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -18,6 +19,28 @@ DB_NAME = os.environ['DB_NAME']
 JWT_SECRET = os.environ['JWT_SECRET']
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 FAL_KEY = os.environ.get('FAL_KEY', '').strip()
+RESEND_API_KEY_ENV = os.environ.get('RESEND_API_KEY', '').strip()
+RESEND_FROM_ENV = os.environ.get('RESEND_FROM_EMAIL', 'onboarding@resend.dev').strip()
+SETTINGS_ENC_KEY = os.environ.get('SETTINGS_ENCRYPTION_KEY', 'toonora-settings-encryption-key-32b')
+
+# Derive a valid Fernet key from the passphrase
+_fernet = Fernet(base64.urlsafe_b64encode(hashlib.sha256(SETTINGS_ENC_KEY.encode()).digest()))
+
+def encrypt_secret(plain: str) -> str:
+    if not plain: return ""
+    return _fernet.encrypt(plain.encode()).decode()
+
+def decrypt_secret(cipher: str) -> str:
+    if not cipher: return ""
+    try:
+        return _fernet.decrypt(cipher.encode()).decode()
+    except InvalidToken:
+        return ""
+
+def mask_secret(plain: str) -> str:
+    if not plain: return ""
+    if len(plain) <= 8: return "•" * len(plain)
+    return plain[:4] + "•" * (len(plain) - 8) + plain[-4:]
 
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
@@ -237,6 +260,11 @@ MOCK_VIDEOS = [
 def is_mock_mode() -> bool:
     return not FAL_KEY
 
+async def fal_active_key() -> str:
+    """Preferred fal.ai key: DB integration first, else env FAL_KEY."""
+    k = await integration_key("fal")
+    return k or FAL_KEY
+
 async def fal_generate_image(prompt: str, mode: str = "text-to-image", source_image_url: Optional[str] = None) -> Dict[str, Any]:
     """Provider abstraction. Uses fal.ai if FAL_KEY set, else mock."""
     if is_mock_mode():
@@ -373,6 +401,7 @@ async def forgot(body: ForgotIn):
         return {"ok": True}
     code = f"{random.randint(100000, 999999)}"
     await db.users.update_one({"id": user["id"]}, {"$set": {"reset_code": code}})
+    await send_email(body.email, "Reset your Toonora AI password", reset_email_html(code))
     logger.info(f"[RESET] code for {body.email}: {code}")
     return {"ok": True, "dev_code": code}
 
@@ -688,6 +717,76 @@ async def subscribe(body: SubscribeIn, user=Depends(get_current_user)):
 async def billing_config():
     return {"packs": PACK_PRICES, "plans": PLANS, "costs": CREDIT_COSTS, "daily_limits": DAILY_LIMITS}
 
+# ---------- Integration Settings ----------
+INTEGRATIONS_DEFAULT = {
+    "resend": {"enabled": False, "api_key_enc": "", "from_email": RESEND_FROM_ENV, "label": "Resend (Email Delivery)"},
+    "fal": {"enabled": bool(FAL_KEY), "api_key_enc": encrypt_secret(FAL_KEY) if FAL_KEY else "", "label": "fal.ai (Image/Video Generation)"},
+    "stripe": {"enabled": True, "api_key_enc": "", "label": "Stripe (Payments — Test Mode)", "mode": "test"},
+    "recaptcha": {"enabled": False, "api_key_enc": "", "label": "Google reCAPTCHA"},
+    "ffmpeg_export": {"enabled": False, "api_key_enc": "", "label": "MP4 Export (ffmpeg)", "ffmpeg_path": os.environ.get('FFMPEG_PATH', '/usr/bin/ffmpeg')},
+}
+
+async def get_integration(name: str) -> Dict[str, Any]:
+    doc = await db.integrations.find_one({"name": name}, {"_id": 0})
+    if doc: return doc
+    default = INTEGRATIONS_DEFAULT.get(name, {}).copy()
+    default["name"] = name
+    await db.integrations.insert_one(default.copy())
+    return default
+
+async def integration_key(name: str) -> str:
+    """Return decrypted API key: DB first, env fallback."""
+    integ = await get_integration(name)
+    if integ.get("api_key_enc"):
+        k = decrypt_secret(integ["api_key_enc"])
+        if k: return k
+    env_map = {"resend": RESEND_API_KEY_ENV, "fal": FAL_KEY}
+    return env_map.get(name, "")
+
+async def is_integration_enabled(name: str) -> bool:
+    integ = await get_integration(name)
+    return bool(integ.get("enabled")) and bool(await integration_key(name) or name in ("stripe", "ffmpeg_export"))
+
+# ---------- Email delivery (Resend) ----------
+async def send_email(to: str, subject: str, html: str) -> bool:
+    """Send email via Resend if enabled + key configured. Otherwise log to console (dev fallback)."""
+    integ = await get_integration("resend")
+    api_key = await integration_key("resend")
+    from_email = integ.get("from_email") or RESEND_FROM_ENV
+    if not integ.get("enabled") or not api_key:
+        logger.info(f"[EMAIL DEV FALLBACK] To={to} Subject={subject}\n{html}")
+        return False
+    try:
+        import resend
+        resend.api_key = api_key
+        await asyncio.to_thread(resend.Emails.send, {"from": from_email, "to": [to], "subject": subject, "html": html})
+        logger.info(f"[EMAIL SENT] To={to} Subject={subject}")
+        return True
+    except Exception as e:
+        logger.exception(f"Resend send failed: {e}")
+        return False
+
+def verify_email_html(code: str, name: str) -> str:
+    return f"""<div style="font-family:Manrope,sans-serif;background:#0A0A0B;color:#EDEDED;padding:40px;border-radius:12px;max-width:520px;margin:auto">
+    <h1 style="font-family:'Cabinet Grotesk',sans-serif;color:#FA5252">Welcome to Toonora AI</h1>
+    <p>Hi {name},</p><p>Your verification code is:</p>
+    <div style="font-size:32px;letter-spacing:8px;font-weight:bold;color:#FBBF24;padding:16px;background:#121214;border-radius:8px;text-align:center;font-family:monospace">{code}</div>
+    <p style="color:#A1A1AA;font-size:14px;margin-top:24px">This code expires in 30 minutes. Your 3-day free trial with 100 credits starts once verified.</p>
+    </div>"""
+
+def reset_email_html(code: str) -> str:
+    return f"""<div style="font-family:Manrope,sans-serif;background:#0A0A0B;color:#EDEDED;padding:40px;border-radius:12px;max-width:520px;margin:auto">
+    <h1 style="font-family:'Cabinet Grotesk',sans-serif;color:#FA5252">Reset your password</h1>
+    <p>Use this code to reset your Toonora AI password:</p>
+    <div style="font-size:32px;letter-spacing:8px;font-weight:bold;color:#FBBF24;padding:16px;background:#121214;border-radius:8px;text-align:center;font-family:monospace">{code}</div>
+    <p style="color:#A1A1AA;font-size:14px;margin-top:24px">Ignore this email if you didn't request a reset.</p>
+    </div>"""
+
+class IntegrationUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    api_key: Optional[str] = None  # plain text; will be encrypted server-side
+    from_email: Optional[str] = None
+
 # ---------- Admin ----------
 @api.get("/admin/stats")
 async def admin_stats(admin=Depends(get_admin)):
@@ -734,6 +833,75 @@ async def admin_logs(admin=Depends(get_admin)):
     gens = await db.generations.find({}, {"_id": 0}).sort("created_at", -1).limit(100).to_list(100)
     pays = await db.payments.find({}, {"_id": 0}).sort("created_at", -1).limit(100).to_list(100)
     return {"generations": gens, "payments": pays}
+
+# ---------- Admin: Integration Settings ----------
+@api.get("/admin/settings")
+async def admin_get_settings(admin=Depends(get_admin)):
+    """List all integrations with masked keys and connection status."""
+    result = []
+    for name in INTEGRATIONS_DEFAULT.keys():
+        integ = await get_integration(name)
+        key = await integration_key(name)
+        env_map = {"resend": bool(RESEND_API_KEY_ENV), "fal": bool(FAL_KEY), "stripe": bool(os.environ.get('STRIPE_API_KEY'))}
+        result.append({
+            "name": name,
+            "label": integ.get("label", name),
+            "enabled": bool(integ.get("enabled")),
+            "has_key": bool(key),
+            "masked_key": mask_secret(key),
+            "from_key_source": "database" if integ.get("api_key_enc") else ("environment" if env_map.get(name) else "none"),
+            "from_email": integ.get("from_email"),
+            "mode": integ.get("mode"),
+            "ffmpeg_path": integ.get("ffmpeg_path"),
+            "env_fallback_available": env_map.get(name, False),
+        })
+    return result
+
+@api.put("/admin/settings/{name}")
+async def admin_update_setting(name: str, body: IntegrationUpdate, admin=Depends(get_admin)):
+    if name not in INTEGRATIONS_DEFAULT:
+        raise HTTPException(status_code=404, detail="Unknown integration")
+    integ = await get_integration(name)
+    updates = {}
+    if body.enabled is not None:
+        updates["enabled"] = body.enabled
+    if body.api_key is not None and body.api_key.strip():
+        updates["api_key_enc"] = encrypt_secret(body.api_key.strip())
+    if body.from_email is not None:
+        updates["from_email"] = body.from_email.strip()
+    if updates:
+        await db.integrations.update_one({"name": name}, {"$set": updates}, upsert=True)
+    return {"ok": True}
+
+@api.post("/admin/settings/{name}/test")
+async def admin_test_integration(name: str, admin=Depends(get_admin)):
+    """Send a test email or ping the integration to verify credentials."""
+    if name == "resend":
+        integ = await get_integration("resend")
+        api_key = await integration_key("resend")
+        if not api_key:
+            return {"ok": False, "message": "No API key configured"}
+        try:
+            import resend
+            resend.api_key = api_key
+            from_email = integ.get("from_email") or RESEND_FROM_ENV
+            await asyncio.to_thread(resend.Emails.send, {
+                "from": from_email, "to": [admin["email"]],
+                "subject": "Toonora AI · Resend test",
+                "html": "<p>This is a test email from your Toonora AI admin settings. If you see this, Resend is configured correctly.</p>"
+            })
+            return {"ok": True, "message": f"Test email sent to {admin['email']}"}
+        except Exception as e:
+            return {"ok": False, "message": str(e)}
+    if name == "fal":
+        key = await integration_key("fal")
+        return {"ok": bool(key), "message": "Key present" if key else "No key configured"}
+    return {"ok": True, "message": "No test available for this integration"}
+
+@api.delete("/admin/settings/{name}/key")
+async def admin_clear_key(name: str, admin=Depends(get_admin)):
+    await db.integrations.update_one({"name": name}, {"$set": {"api_key_enc": ""}})
+    return {"ok": True}
 
 # ---------- Seed ----------
 @api.post("/seed")
