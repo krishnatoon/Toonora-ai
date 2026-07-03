@@ -1,0 +1,171 @@
+{
+  "theme": "Dark",
+  "archetype": "Archetype 5: Luxury (Cinematic & Professional)",
+  "brand": {
+    "name": "Toonora AI",
+    "tagline": "Turn ideas into animated worlds.",
+    "persona": "Premium indie creative studio. Avoids generic AI templates, utilizing tactile, cinematic deep matte aesthetics with physical film accents."
+  },
+  "colors": {
+    "description": "Deep obsidian and matte charcoal for an immersive editor feel, accented by 'Recording' Cinnabar Red and 'Lighting' Studio Gold.",
+    "background": {
+      "base": "#0A0A0B",
+      "surface_1": "#121214",
+      "surface_2": "#1A1A1D",
+      "glass": "rgba(26, 26, 29, 0.65)"
+    },
+    "text": {
+      "primary": "#EDEDED",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B",
+      "inverse": "#0A0A0B"
+    },
+    "accent": {
+      "primary": "#FA5252",
+      "primary_hover": "#E03131",
+      "secondary": "#FBBF24",
+      "secondary_hover": "#F59E0B"
+    },
+    "border": {
+      "default": "rgba(255, 255, 255, 0.08)",
+      "focus": "rgba(250, 82, 82, 0.5)",
+      "hover": "rgba(255, 255, 255, 0.15)"
+    },
+    "status": {
+      "success": "#2B8A3E",
+      "warning": "#F59E0B",
+      "error": "#E03131",
+      "info": "#1C7ED6"
+    },
+    "forbidden_colors": ["#1B93A4", "#9D4CDD", "#7351B7", "Generic Purple Gradients", "Neon Cyan"]
+  },
+  "typography": {
+    "fonts": {
+      "heading": "'Cabinet Grotesk', sans-serif",
+      "body": "'Manrope', sans-serif",
+      "mono": "'Space Mono', monospace"
+    },
+    "scales": {
+      "h1": "text-5xl md:text-6xl tracking-tight leading-none font-bold",
+      "h2": "text-3xl md:text-4xl tracking-tight font-semibold",
+      "h3": "text-xl md:text-2xl tracking-tight font-medium",
+      "h4": "text-lg md:text-xl font-medium",
+      "body_lg": "text-lg leading-relaxed text-zinc-300",
+      "body": "text-base leading-relaxed text-zinc-400",
+      "caption": "text-sm tracking-wide text-zinc-500 uppercase",
+      "code": "text-sm font-mono text-zinc-300"
+    },
+    "guidelines": "Do NOT use Inter or Roboto for headings. Headings must have tight letter spacing. Captions should be uppercase with wide letter spacing (tracking-[0.2em])."
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous breathing room. The interface should feel like a high-end film editing bay—structured, uncluttered, and highly focused.",
+    "grid": {
+      "marketing": "grid-cols-1 md:grid-cols-12 gap-8 to gap-12. Asymmetrical bento grids.",
+      "dashboard": "grid-cols-1 md:grid-cols-4 gap-6. Dense, strict alignment."
+    },
+    "containers": {
+      "padding": "p-6 md:p-8 for standard cards; p-12 to p-24 for marketing sections.",
+      "radius": "rounded-xl for main cards, rounded-lg for buttons and inputs. Avoid fully pill-shaped or brutally sharp corners."
+    },
+    "borders": "Expose the skeleton. Use 1px subtle borders (border-white/10) to separate grid items and dashboard panes without relying heavily on shadows."
+  },
+  "motion_and_interactions": {
+    "philosophy": "Subtle, physical, and purposeful. Mimic the tactile feel of studio equipment.",
+    "hover_states": "Interactive elements must shift in border color or background lightness. Images should have a slow, subtle scale-up (1.02x).",
+    "transitions": "Use 'transition-all duration-300 ease-out' for micro-interactions.",
+    "page_load": "Framer Motion staggered fade-ins for dashboard elements (y: 10, opacity: 0 to 1).",
+    "scrolling": "Use smooth momentum scrolling (e.g., Lenis) on the landing page."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#FA5252] text-white hover:bg-[#E03131] rounded-lg px-6 py-3 font-medium transition-colors",
+      "secondary": "bg-transparent border border-white/10 text-white hover:bg-white/5 rounded-lg px-6 py-3 font-medium transition-colors",
+      "ghost": "text-zinc-400 hover:text-white transition-colors"
+    },
+    "cards": {
+      "default": "bg-[#1A1A1D] border border-white/10 rounded-xl overflow-hidden",
+      "glass": "bg-[#1A1A1D]/65 backdrop-blur-xl border border-white/10 rounded-xl"
+    },
+    "inputs": {
+      "default": "bg-[#121214] border border-white/10 rounded-lg px-4 py-3 text-white focus:border-[#FA5252] focus:ring-1 focus:ring-[#FA5252] outline-none transition-all"
+    },
+    "navigation": {
+      "landing_header": "Fixed, Crystal Glassmorphism (bg-[#0A0A0B]/60 backdrop-blur-xl border-b border-white/10), highly legible.",
+      "dashboard_sidebar": "bg-[#0A0A0B] border-r border-white/10 w-64 flex flex-col justify-between"
+    },
+    "icons": {
+      "library": "@phosphor-icons/react or lucide-react",
+      "style": "Duotone or regular weight, avoiding overly thin line-art."
+    }
+  },
+  "media": {
+    "guidelines": "Images must match the cinematic, dark studio aesthetic. Never use placeholder text images. Always overlay text on images with a gradient to ensure APCA contrast compliance.",
+    "assets": {
+      "hero_background": {
+        "url": "https://images.pexels.com/photos/23384400/pexels-photo-23384400.jpeg",
+        "description": "A professional cameraman captures footage in a creatively lit, moody setting.",
+        "usage": "Landing page hero section background (apply bg-black/50 overlay)"
+      },
+      "texture_overlay": {
+        "url": "https://images.pexels.com/photos/18599094/pexels-photo-18599094.jpeg",
+        "description": "Grainy black and white abstract texture.",
+        "usage": "Blend into dark backgrounds (opacity 5-10%) to create a physical film grain aesthetic across the app."
+      },
+      "character_example_1": {
+        "url": "https://images.unsplash.com/photo-1779589897308-3d0c71acefdc",
+        "description": "Dark horned figure in candlelit chamber.",
+        "usage": "Character Library card example"
+      },
+      "character_example_2": {
+        "url": "https://images.unsplash.com/photo-1782971047791-eac07208b57f",
+        "description": "White-haired woman seated pose concept art.",
+        "usage": "Character Library card example"
+      }
+    }
+  },
+  "pages": {
+    "landing": {
+      "layout": "Hero with deep background image and gradient text overlay -> Feature Bento Grid -> Pricing -> Footer.",
+      "specifics": "Hero H1 must be Cabinet Grotesk. Use generative scroll-linked animations for the feature grid."
+    },
+    "auth": {
+      "layout": "Split screen: left side atmospheric texture/video loop, right side minimal form.",
+      "specifics": "Inputs use surface_1 background, clear typography."
+    },
+    "dashboard_layout": {
+      "layout": "Left sidebar (Navigation, Credits, Settings). Top bar (Trial countdown, Profile dropdown, Cmd+K search). Main content area.",
+      "specifics": "Go for a 'Command Center' dense layout. Everything feels like a professional editing bay."
+    },
+    "create_image": {
+      "layout": "Split pane. Left column: Prompt area, Style chips, Aspect ratio. Right column: Large results gallery.",
+      "specifics": "Prompt text area must be prominent. Style chips use subtle 1px borders and slight glow on active."
+    },
+    "animate_image": {
+      "layout": "Upload dropzone centered, flanked by motion control sliders.",
+      "specifics": "Use video player interface aesthetics for the preview."
+    },
+    "create_video": {
+      "layout": "Prompt editor at top, timeline/duration selector at bottom.",
+      "specifics": "Visual queue for rendering items."
+    },
+    "storyboard": {
+      "layout": "Horizontal scrolling or wrapping grid of scene cards.",
+      "specifics": "Cards must look like film strips or polaroids (16:9 aspect ratio boxes)."
+    },
+    "character_library": {
+      "layout": "Masonry or strict grid of portraits.",
+      "specifics": "Hover reveals character traits and 'Use in project' button."
+    },
+    "projects": {
+      "layout": "Grid/List toggle view.",
+      "specifics": "Card thumbnails must maintain aspect ratios, showing creation date and type (Image/Video)."
+    },
+    "admin_dashboard": {
+      "layout": "Data-heavy tables, analytic charts.",
+      "specifics": "Use Shadcn tables and Recharts with colors mapped to brand palette (Cinnabar Red/Gold)."
+    }
+  },
+  "testing": {
+    "attributes": "All interactive elements (buttons, inputs, links, tabs) MUST have a `data-testid` attribute using kebab-case role-based naming (e.g., `data-testid='create-image-submit'`)."
+  }
+}
