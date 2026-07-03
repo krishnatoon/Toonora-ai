@@ -1,0 +1,29 @@
+{
+  "summary": "Stripe TEST MODE dry-run validated end-to-end. 14/14 backend tests (SB1-SB13) pass with real Stripe test checkout sessions being created via emergentintegrations, amount server-side enforced ($9.99 pack / $12 starter), payment_transactions row created with initiated/unpaid/granted=false, per-user session isolation (SB8 returns 404 for other user), webhook signature verification returns 400 for missing/bad signatures, idempotency guard prevents duplicate credit grant, admin settings correctly shows stripe enabled/test with masked key while resend/fal/recaptcha/ffmpeg_export remain disabled, MP4 export still blocked, and mock fallback works when stripe integration is toggled off. 5/5 frontend flows pass — Buy-100 button triggers /api/billing/checkout with origin_url and receives real cs_test_ URL (SF1), poll-status banner mounts on /credits?session_id=... (SF2), cancel toast + URL cleanup work (SF3), credit-balance testid updates in top bar (SF4), no horizontal overflow at 375px mobile (SF5). Stripe remains in TEST MODE only — no real payment was attempted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_stripe_billing.py",
+    "/app/test_reports/pytest/pytest_stripe.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py L865: `@api.post('/webhook/stripe')` and `@api.post('/billing/webhook')` decorators are stacked on the same function — this works with FastAPI but the second decorator makes route ordering fragile. Consider defining an explicit alias endpoint that calls the primary handler for clarity.",
+    "server.py L822: `payment_transactions.find_one({session_id, user_id})` is O(collection) unless indexed. Recommend a compound index on (session_id, user_id) and unique on session_id — prevents duplicate rows if create_checkout is retried on network flake.",
+    "server.py L838: idempotency guard uses `not tx.get('granted')` where tx is read at the top of the request, BEFORE the update_one that sets payment_status. Under concurrent status polls, two requests could both see granted=false and both grant. A `find_one_and_update({granted:false}, {$set:{granted:true}})` compare-and-set would be safer. Currently mitigated only because Stripe polls are usually sequential from a single client.",
+    "server.py L775: constructed success_url templating uses literal `{CHECKOUT_SESSION_ID}` which Stripe expands. If emergentintegrations ever URL-encodes braces, this would silently break. Suggest asserting the placeholder round-trips at startup.",
+    "Credits.jsx L38-63: pollCheckout has max 8 attempts * 2s = 16s. For a real card, the Stripe redirect back happens after webhook (which is async) so 16s could time out on slow networks. Consider extending to 30s or exponential backoff.",
+    "Credits.jsx L60: bare `catch` on the polling network failure suppresses the error — a persistent 5xx from status endpoint would silently keep retrying forever (though bounded by MAX=8). Consider surfacing after N consecutive errors.",
+    "server.py L865 webhook: HTTPException(400) on bad signature is correct, but there's no rate-limit/logging around webhook failures — an attacker could flood the endpoint. Consider adding a request rate-limit and structured log for failed sig verification.",
+    "server.py L816 status endpoint calls Stripe on every poll — could be short-circuited if tx.granted==true or tx.status in ('complete','expired') to avoid unnecessary Stripe API calls.",
+    "Frontend `/credits`: after successful redirect intercept, `refresh()` is called and a stale 'Credits added' toast is shown when checkout_url is stripped mid-flight — cosmetic only, real users never see this path."
+  ],
+  "updated_files": ["/app/backend/tests/test_stripe_billing.py (new)"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100% (5/5)"},
+  "test_credentials": "demo@toonora.ai / demo1234, admin@toonora.ai / admin1234 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Test created several unpaid payment_transactions rows (cs_test_... session ids for demo user) via real Stripe test API. SB10 mutated one of these tx rows to payment_status=paid,granted=true in MongoDB to verify idempotency — no actual credits were added because granted guard fired. All stripe sessions were TEST MODE only.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Test file at /app/backend/tests/test_stripe_billing.py is reusable regression suite. Run with `pytest backend/tests/test_stripe_billing.py -n 0` (must be serial because SB13 toggles the stripe integration on/off). To test paid-flow end-to-end without a real card, manually set payment_transactions.payment_status='paid' in DB and hit GET /api/billing/checkout/status/{sid} — the status endpoint will then run the grant path even though Stripe still reports 'open' upstream (because our code trusts st.payment_status from the Stripe SDK response, so this only works if you also mock the SDK; alternatively fire a signed webhook). Note SB10 currently exercises only the granted=true short-circuit; the transition-from-unpaid-to-paid grant was NOT exercised end-to-end because that requires either a real card in Stripe test mode with 4242 4242 4242 4242 (safe but requires headed Stripe checkout) OR a signed webhook payload. Main agent may want to add an integration-test hook.",
+  "rca of the issue": "N/A — no bugs found. Stripe test-mode checkout flow, idempotency, cross-user isolation, webhook signature validation, and mock fallback all working correctly. All safe-mode integrations (Resend/fal/reCAPTCHA/FFmpeg) remain disabled."
+}

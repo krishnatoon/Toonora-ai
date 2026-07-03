@@ -741,73 +741,156 @@ async def public_config():
 class CheckoutIn(BaseModel):
     kind: str
     identifier: str
-    success_url: str
-    cancel_url: str
+    origin_url: str
 
 @api.post("/billing/checkout")
-async def stripe_checkout(body: CheckoutIn, user=Depends(get_current_user)):
+async def stripe_checkout(body: CheckoutIn, request: Request, user=Depends(get_current_user)):
+    """Create a Stripe Checkout Session (test-mode safe). Amount is server-side only."""
     integ = await get_integration("stripe")
-    api_key = await integration_key("stripe") or os.environ.get('STRIPE_API_KEY', '')
-    if not (integ.get("enabled") and api_key and api_key != "sk_test_emergent"):
+    api_key = await integration_key("stripe")
+    # If Stripe integration not enabled OR no key at all, fall back to instant-grant mock
+    if not (integ.get("enabled") and api_key):
         if body.kind == "pack":
             r = await buy_credits(BuyCreditsIn(pack=body.identifier), user)
             return {"ok": True, "mock": True, **r}
         r = await subscribe(SubscribeIn(plan=body.identifier), user)
         return {"ok": True, "mock": True, **r}
+
+    # Real Stripe (test-mode) via emergentintegrations
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionRequest
+
+    # Server-side pricing lookup (never trust frontend)
+    if body.kind == "pack":
+        pack = PACK_PRICES.get(body.identifier)
+        if not pack: raise HTTPException(400, "Unknown pack")
+        amount = float(pack["price"]); credits = pack["credits"]
+        product_label = f"Toonora AI · {credits} credits"
+    else:
+        plan = PLANS.get(body.identifier)
+        if not plan: raise HTTPException(400, "Unknown plan")
+        amount = float(plan["price"]); credits = plan["credits"]
+        product_label = f"Toonora AI · {body.identifier.title()} Plan"
+
+    origin = body.origin_url.rstrip("/")
+    success_url = f"{origin}/credits?session_id={{CHECKOUT_SESSION_ID}}"
+    cancel_url = f"{origin}/credits?canceled=1"
+    host_url = str(request.base_url).rstrip("/")
+    webhook_url = f"{host_url}/api/webhook/stripe"
+
     try:
-        import stripe as stripe_lib
-        stripe_lib.api_key = api_key
-        if body.kind == "pack":
-            pack = PACK_PRICES.get(body.identifier)
-            if not pack: raise HTTPException(400, "Unknown pack")
-            session = await asyncio.to_thread(stripe_lib.checkout.Session.create,
-                mode="payment", success_url=body.success_url, cancel_url=body.cancel_url,
-                customer_email=user["email"],
-                line_items=[{"price_data": {"currency": "usd", "unit_amount": int(pack["price"] * 100),
-                    "product_data": {"name": f"Toonora AI · {pack['credits']} credits"}}, "quantity": 1}],
-                metadata={"user_id": user["id"], "kind": "pack", "identifier": body.identifier, "credits": str(pack["credits"])})
-        else:
-            plan = PLANS.get(body.identifier)
-            if not plan: raise HTTPException(400, "Unknown plan")
-            session = await asyncio.to_thread(stripe_lib.checkout.Session.create,
-                mode="subscription", success_url=body.success_url, cancel_url=body.cancel_url,
-                customer_email=user["email"],
-                line_items=[{"price_data": {"currency": "usd", "unit_amount": int(plan["price"] * 100),
-                    "recurring": {"interval": "month"},
-                    "product_data": {"name": f"Toonora AI · {body.identifier.title()} Plan"}}, "quantity": 1}],
-                metadata={"user_id": user["id"], "kind": "subscription", "identifier": body.identifier, "credits": str(plan["credits"])})
-        return {"ok": True, "checkout_url": session.url, "session_id": session.id}
+        sc = StripeCheckout(api_key=api_key, webhook_url=webhook_url)
+        req = CheckoutSessionRequest(
+            amount=amount, currency="usd",
+            success_url=success_url, cancel_url=cancel_url,
+            metadata={
+                "user_id": user["id"], "kind": body.kind,
+                "identifier": body.identifier, "credits": str(credits),
+                "product": product_label,
+            },
+        )
+        session = await sc.create_checkout_session(req)
     except Exception as e:
         logger.exception("Stripe checkout error")
         raise HTTPException(500, f"Stripe error: {e}")
 
+    # Create pending payment_transaction BEFORE returning URL
+    await db.payment_transactions.insert_one({
+        "id": str(uuid.uuid4()),
+        "session_id": session.session_id,
+        "user_id": user["id"],
+        "email": user["email"],
+        "kind": body.kind,
+        "identifier": body.identifier,
+        "amount": amount,
+        "currency": "usd",
+        "credits": credits,
+        "status": "initiated",
+        "payment_status": "unpaid",
+        "granted": False,
+        "metadata": {"product": product_label},
+        "created_at": iso(now_utc()),
+        "updated_at": iso(now_utc()),
+    })
+    return {"ok": True, "checkout_url": session.url, "session_id": session.session_id}
+
+@api.get("/billing/checkout/status/{session_id}")
+async def stripe_checkout_status(session_id: str, user=Depends(get_current_user)):
+    """Poll Stripe for the checkout status. Grants credits at most once per session_id."""
+    api_key = await integration_key("stripe")
+    if not api_key:
+        raise HTTPException(400, "Stripe not configured")
+    tx = await db.payment_transactions.find_one({"session_id": session_id, "user_id": user["id"]}, {"_id": 0})
+    if not tx:
+        raise HTTPException(404, "Session not found for user")
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout
+    sc = StripeCheckout(api_key=api_key, webhook_url="")
+    try:
+        st = await sc.get_checkout_status(session_id)
+    except Exception as e:
+        logger.exception("Stripe status error")
+        raise HTTPException(500, f"Stripe status error: {e}")
+
+    await db.payment_transactions.update_one(
+        {"session_id": session_id},
+        {"$set": {"status": st.status, "payment_status": st.payment_status, "updated_at": iso(now_utc())}}
+    )
+    # Idempotent credit grant
+    if st.payment_status == "paid" and not tx.get("granted"):
+        credits = int(tx.get("credits") or 0); kind = tx.get("kind"); identifier = tx.get("identifier")
+        pay_id = str(uuid.uuid4())
+        await db.payments.insert_one({
+            "id": pay_id, "user_id": user["id"], "type": kind,
+            "amount": tx.get("amount", 0), "credits": credits,
+            "status": "completed", "stripe_session_id": session_id,
+            ("plan" if kind == "subscription" else "pack"): identifier,
+            "created_at": iso(now_utc()),
+        })
+        await add_transaction(user["id"], credits, "purchase", f"stripe-{kind}-{identifier}", pay_id, f"Stripe {kind}")
+        if kind == "subscription":
+            end = now_utc() + timedelta(days=30)
+            await db.users.update_one({"id": user["id"]}, {"$set": {"subscription": {"plan": identifier, "renews_at": iso(end)}}})
+        await db.payment_transactions.update_one(
+            {"session_id": session_id}, {"$set": {"granted": True, "granted_at": iso(now_utc())}}
+        )
+    return {
+        "session_id": session_id,
+        "status": st.status,
+        "payment_status": st.payment_status,
+        "amount_total": st.amount_total,
+        "currency": st.currency,
+        "credits": tx.get("credits"),
+        "granted": tx.get("granted") or st.payment_status == "paid",
+    }
+
+@api.post("/webhook/stripe")
 @api.post("/billing/webhook")
 async def stripe_webhook(request: Request, stripe_signature: str = Header(None, alias="Stripe-Signature")):
-    integ = await get_integration("stripe")
-    webhook_secret = decrypt_secret(integ.get("webhook_secret_enc", "")) if integ.get("webhook_secret_enc") else ""
-    api_key = await integration_key("stripe") or os.environ.get('STRIPE_API_KEY', '')
+    """Stripe webhook — verifies signature and grants credits idempotently."""
+    api_key = await integration_key("stripe")
     payload = await request.body()
+    if not api_key:
+        # Nothing configured; accept but ignore
+        return {"received": True, "ignored": "stripe not configured"}
+    from emergentintegrations.payments.stripe.checkout import StripeCheckout
+    sc = StripeCheckout(api_key=api_key, webhook_url="")
     try:
-        import stripe as stripe_lib, json as _j
-        stripe_lib.api_key = api_key
-        if webhook_secret and stripe_signature:
-            event = stripe_lib.Webhook.construct_event(payload, stripe_signature, webhook_secret)
-            data = event["data"]["object"]; etype = event["type"]
-        else:
-            event = _j.loads(payload)
-            data = event.get("data", {}).get("object", {}); etype = event.get("type", "")
+        evt = await sc.handle_webhook(payload, stripe_signature)
     except Exception as e:
         logger.exception("Webhook verify failed")
-        raise HTTPException(400, f"Invalid signature: {e}")
-    if etype == "checkout.session.completed":
-        meta = data.get("metadata", {}) or {}
+        raise HTTPException(400, f"Invalid webhook: {e}")
+
+    if evt.event_type == "checkout.session.completed" and evt.payment_status == "paid":
+        meta = evt.metadata or {}
         user_id = meta.get("user_id"); credits = int(meta.get("credits") or 0)
         kind = meta.get("kind"); identifier = meta.get("identifier")
         if user_id and credits:
+            tx = await db.payment_transactions.find_one({"session_id": evt.session_id})
+            if tx and tx.get("granted"):
+                return {"received": True, "duplicate": True}
             pay_id = str(uuid.uuid4())
             doc = {"id": pay_id, "user_id": user_id, "type": kind,
-                   "amount": data.get("amount_total", 0) / 100, "credits": credits,
-                   "status": "completed", "stripe_session_id": data.get("id"),
+                   "amount": (tx or {}).get("amount", 0), "credits": credits,
+                   "status": "completed", "stripe_session_id": evt.session_id,
                    "created_at": iso(now_utc())}
             doc["plan" if kind == "subscription" else "pack"] = identifier
             await db.payments.insert_one(doc)
@@ -815,6 +898,11 @@ async def stripe_webhook(request: Request, stripe_signature: str = Header(None, 
             if kind == "subscription":
                 end = now_utc() + timedelta(days=30)
                 await db.users.update_one({"id": user_id}, {"$set": {"subscription": {"plan": identifier, "renews_at": iso(end)}}})
+            if tx:
+                await db.payment_transactions.update_one(
+                    {"session_id": evt.session_id},
+                    {"$set": {"granted": True, "granted_at": iso(now_utc()), "status": "complete", "payment_status": "paid"}}
+                )
     return {"received": True}
 
 # ---------- Storyboard MP4 Export ----------
@@ -886,7 +974,11 @@ async def integration_key(name: str) -> str:
     if integ.get("api_key_enc"):
         k = decrypt_secret(integ["api_key_enc"])
         if k: return k
-    env_map = {"resend": RESEND_API_KEY_ENV, "fal": FAL_KEY}
+    env_map = {
+        "resend": RESEND_API_KEY_ENV,
+        "fal": FAL_KEY,
+        "stripe": os.environ.get('STRIPE_API_KEY', '').strip(),
+    }
     return env_map.get(name, "")
 
 async def is_integration_enabled(name: str) -> bool:
