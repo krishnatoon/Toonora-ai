@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,10 @@ export default function AdminSettings() {
     <div className="max-w-4xl mx-auto space-y-6" data-testid="admin-settings-page">
       <div>
         <h1 className="font-display text-3xl font-bold">Integration Settings</h1>
-        <p className="text-zinc-500 text-sm mt-1">All integrations are OFF by default. Saving a key does NOT activate the integration — you must explicitly toggle it on and confirm the warning before activation.</p>
+        <p className="text-zinc-500 text-sm mt-1">
+          All integrations are OFF by default. Saving a key does NOT activate the integration — you must explicitly toggle it on and confirm the warning before activation.
+          <Link to="/admin/help" className="text-[#FA5252] hover:underline ml-2" data-testid="link-setup-guide">Read the setup guide →</Link>
+        </p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">

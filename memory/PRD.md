@@ -67,7 +67,13 @@ Build "Toonora AI" — a full-stack, premium, dark creative-studio web app for A
 - Storyboard project export (mp4 stitching)
 - Character insertion into prompts
 
-## Update — Feb 2026 (reCAPTCHA + Stripe Checkout + MP4 Export scaffolding)
+## Update — Feb 2026 (Admin Help Page)
+- Added `/admin/help` — comprehensive step-by-step setup guide for every integration
+- Sections: Resend, fal.ai, reCAPTCHA, Stripe Test Mode, Stripe Webhook, Stripe LIVE Mode (with strong warnings), MP4 Export
+- Each section has numbered steps with external links to dashboards (Resend, fal.ai, Google reCAPTCHA, Stripe)
+- Sidebar link "Setup Guide" under Admin section
+- Cross-linked from `/admin/settings` header
+
 - **reCAPTCHA middleware** on `/auth/signup` — verifies token with Google when integration enabled + secret configured; bypassed safely when disabled
 - **Frontend captcha widget** renders on Signup only when admin has enabled reCAPTCHA and provided site_key
 - **Stripe Checkout Session** — `/api/billing/checkout` creates a real Stripe session (subscription or one-time payment) when Stripe is enabled + a real API key (not sk_test_emergent placeholder) is configured; otherwise falls back to mock instant-grant with `mock:true` flag
