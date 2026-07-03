@@ -137,7 +137,14 @@ export default function Storyboard() {
               ))}
               {!sb.scenes.some(s => s.image_url) && <div className="text-zinc-500 text-sm">Generate scene images to see the timeline.</div>}
             </div>
-            <Button data-testid="export-project" className="mt-4 bg-[#FBBF24] text-black hover:bg-[#F59E0B] rounded-lg" onClick={() => toast.info("Export workflow coming soon")}>Export Project</Button>
+            <Button data-testid="export-project" className="mt-4 bg-[#FBBF24] text-black hover:bg-[#F59E0B] rounded-lg"
+              onClick={async () => {
+                try {
+                  const { data } = await api.post(`/storyboards/${sb.id}/export`);
+                  toast.success(`Exported ${data.scene_count} scenes`);
+                  window.open(`${process.env.REACT_APP_BACKEND_URL}${data.download_url}`, "_blank");
+                } catch (e) { toast.error(e?.response?.data?.detail || "Export failed"); }
+              }}>Export Project (MP4)</Button>
           </div>
         </div>
       )}

@@ -18,14 +18,24 @@ export default function Credits() {
 
   const buy = async (pack) => {
     setBusy(true);
-    try { await api.post("/billing/buy-credits", { pack }); toast.success("Credits added"); await refresh();
-      const r = await api.get("/transactions"); setTxs(r.data);
+    try {
+      const { data } = await api.post("/billing/checkout", { kind: "pack", identifier: pack,
+        success_url: window.location.origin + "/credits?success=1",
+        cancel_url: window.location.origin + "/credits?canceled=1" });
+      if (data.checkout_url) { window.location.href = data.checkout_url; return; }
+      toast.success(data.mock ? "Credits added (test mode)" : "Credits added");
+      await refresh(); const r = await api.get("/transactions"); setTxs(r.data);
     } catch { toast.error("Payment failed"); } finally { setBusy(false); }
   };
   const subscribe = async (plan) => {
     setBusy(true);
-    try { await api.post("/billing/subscribe", { plan }); toast.success(`Subscribed to ${plan}`); await refresh();
-      const r = await api.get("/transactions"); setTxs(r.data);
+    try {
+      const { data } = await api.post("/billing/checkout", { kind: "subscription", identifier: plan,
+        success_url: window.location.origin + "/credits?success=1",
+        cancel_url: window.location.origin + "/credits?canceled=1" });
+      if (data.checkout_url) { window.location.href = data.checkout_url; return; }
+      toast.success(data.mock ? `Subscribed to ${plan} (test mode)` : `Subscribed to ${plan}`);
+      await refresh(); const r = await api.get("/transactions"); setTxs(r.data);
     } catch { toast.error("Subscription failed"); } finally { setBusy(false); }
   };
 

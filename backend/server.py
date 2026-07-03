@@ -103,6 +103,7 @@ class SignupIn(BaseModel):
     email: EmailStr
     password: str
     display_name: str
+    captcha_token: Optional[str] = None
 
 class LoginIn(BaseModel):
     email: EmailStr
@@ -325,7 +326,10 @@ async def root():
     return {"app": "Toonora AI", "tagline": "Turn ideas into animated worlds.", "mock_mode": is_mock_mode()}
 
 @api.post("/auth/signup")
-async def signup(body: SignupIn):
+async def signup(body: SignupIn, request: Request):
+    remote_ip = request.client.host if request.client else None
+    if not await verify_captcha(body.captcha_token, remote_ip):
+        raise HTTPException(status_code=400, detail="Captcha verification failed. Please retry.")
     existing = await db.users.find_one({"email": body.email.lower()})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -715,14 +719,156 @@ async def subscribe(body: SubscribeIn, user=Depends(get_current_user)):
 
 @api.get("/billing/config")
 async def billing_config():
-    return {"packs": PACK_PRICES, "plans": PLANS, "costs": CREDIT_COSTS, "daily_limits": DAILY_LIMITS}
+    stripe_integ = await get_integration("stripe")
+    return {"packs": PACK_PRICES, "plans": PLANS, "costs": CREDIT_COSTS, "daily_limits": DAILY_LIMITS,
+            "stripe_enabled": bool(stripe_integ.get("enabled") and await integration_key("stripe")),
+            "stripe_publishable_key": stripe_integ.get("publishable_key") or "",
+            "stripe_mode": stripe_integ.get("mode", "test")}
+
+@api.get("/config/public")
+async def public_config():
+    recap = await get_integration("recaptcha")
+    stripe_i = await get_integration("stripe")
+    return {
+        "recaptcha_enabled": bool(recap.get("enabled") and await integration_key("recaptcha")),
+        "recaptcha_site_key": recap.get("site_key") or "",
+        "stripe_enabled": bool(stripe_i.get("enabled") and await integration_key("stripe")),
+        "stripe_publishable_key": stripe_i.get("publishable_key") or "",
+        "stripe_mode": stripe_i.get("mode", "test"),
+        "mock_generation": is_mock_mode(),
+    }
+
+class CheckoutIn(BaseModel):
+    kind: str
+    identifier: str
+    success_url: str
+    cancel_url: str
+
+@api.post("/billing/checkout")
+async def stripe_checkout(body: CheckoutIn, user=Depends(get_current_user)):
+    integ = await get_integration("stripe")
+    api_key = await integration_key("stripe") or os.environ.get('STRIPE_API_KEY', '')
+    if not (integ.get("enabled") and api_key and api_key != "sk_test_emergent"):
+        if body.kind == "pack":
+            r = await buy_credits(BuyCreditsIn(pack=body.identifier), user)
+            return {"ok": True, "mock": True, **r}
+        r = await subscribe(SubscribeIn(plan=body.identifier), user)
+        return {"ok": True, "mock": True, **r}
+    try:
+        import stripe as stripe_lib
+        stripe_lib.api_key = api_key
+        if body.kind == "pack":
+            pack = PACK_PRICES.get(body.identifier)
+            if not pack: raise HTTPException(400, "Unknown pack")
+            session = await asyncio.to_thread(stripe_lib.checkout.Session.create,
+                mode="payment", success_url=body.success_url, cancel_url=body.cancel_url,
+                customer_email=user["email"],
+                line_items=[{"price_data": {"currency": "usd", "unit_amount": int(pack["price"] * 100),
+                    "product_data": {"name": f"Toonora AI · {pack['credits']} credits"}}, "quantity": 1}],
+                metadata={"user_id": user["id"], "kind": "pack", "identifier": body.identifier, "credits": str(pack["credits"])})
+        else:
+            plan = PLANS.get(body.identifier)
+            if not plan: raise HTTPException(400, "Unknown plan")
+            session = await asyncio.to_thread(stripe_lib.checkout.Session.create,
+                mode="subscription", success_url=body.success_url, cancel_url=body.cancel_url,
+                customer_email=user["email"],
+                line_items=[{"price_data": {"currency": "usd", "unit_amount": int(plan["price"] * 100),
+                    "recurring": {"interval": "month"},
+                    "product_data": {"name": f"Toonora AI · {body.identifier.title()} Plan"}}, "quantity": 1}],
+                metadata={"user_id": user["id"], "kind": "subscription", "identifier": body.identifier, "credits": str(plan["credits"])})
+        return {"ok": True, "checkout_url": session.url, "session_id": session.id}
+    except Exception as e:
+        logger.exception("Stripe checkout error")
+        raise HTTPException(500, f"Stripe error: {e}")
+
+@api.post("/billing/webhook")
+async def stripe_webhook(request: Request, stripe_signature: str = Header(None, alias="Stripe-Signature")):
+    integ = await get_integration("stripe")
+    webhook_secret = decrypt_secret(integ.get("webhook_secret_enc", "")) if integ.get("webhook_secret_enc") else ""
+    api_key = await integration_key("stripe") or os.environ.get('STRIPE_API_KEY', '')
+    payload = await request.body()
+    try:
+        import stripe as stripe_lib, json as _j
+        stripe_lib.api_key = api_key
+        if webhook_secret and stripe_signature:
+            event = stripe_lib.Webhook.construct_event(payload, stripe_signature, webhook_secret)
+            data = event["data"]["object"]; etype = event["type"]
+        else:
+            event = _j.loads(payload)
+            data = event.get("data", {}).get("object", {}); etype = event.get("type", "")
+    except Exception as e:
+        logger.exception("Webhook verify failed")
+        raise HTTPException(400, f"Invalid signature: {e}")
+    if etype == "checkout.session.completed":
+        meta = data.get("metadata", {}) or {}
+        user_id = meta.get("user_id"); credits = int(meta.get("credits") or 0)
+        kind = meta.get("kind"); identifier = meta.get("identifier")
+        if user_id and credits:
+            pay_id = str(uuid.uuid4())
+            doc = {"id": pay_id, "user_id": user_id, "type": kind,
+                   "amount": data.get("amount_total", 0) / 100, "credits": credits,
+                   "status": "completed", "stripe_session_id": data.get("id"),
+                   "created_at": iso(now_utc())}
+            doc["plan" if kind == "subscription" else "pack"] = identifier
+            await db.payments.insert_one(doc)
+            await add_transaction(user_id, credits, "purchase", f"stripe-{kind}-{identifier}", pay_id, f"Stripe {kind}")
+            if kind == "subscription":
+                end = now_utc() + timedelta(days=30)
+                await db.users.update_one({"id": user_id}, {"$set": {"subscription": {"plan": identifier, "renews_at": iso(end)}}})
+    return {"received": True}
+
+# ---------- Storyboard MP4 Export ----------
+@api.post("/storyboards/{sb_id}/export")
+async def export_storyboard(sb_id: str, user=Depends(get_current_user)):
+    integ = await get_integration("ffmpeg_export")
+    if not integ.get("enabled"):
+        raise HTTPException(status_code=400, detail="MP4 export is disabled. Enable it in Admin → Integrations once your scene clips are ready.")
+    sb = await db.storyboards.find_one({"id": sb_id, "user_id": user["id"]})
+    if not sb: raise HTTPException(404, "Storyboard not found")
+    scenes = sorted(sb.get("scenes", []), key=lambda s: s.get("order", 0))
+    missing = [s.get("title","?") for s in scenes if not s.get("video_url")]
+    if missing:
+        raise HTTPException(400, f"Cannot export: {len(missing)} scene(s) missing video clips. Animate all scenes first.")
+    ffmpeg_path = integ.get("ffmpeg_path", "/usr/bin/ffmpeg")
+    import shutil, tempfile, subprocess
+    if not (shutil.which(ffmpeg_path) or os.path.exists(ffmpeg_path)):
+        raise HTTPException(500, f"ffmpeg not found at {ffmpeg_path}.")
+    export_dir = Path("/tmp/toonora_exports"); export_dir.mkdir(exist_ok=True)
+    out_path = export_dir / f"{sb_id}.mp4"
+    try:
+        import httpx
+        with tempfile.TemporaryDirectory() as td:
+            local = []
+            async with httpx.AsyncClient(timeout=60) as hc:
+                for i, s in enumerate(scenes):
+                    r = await hc.get(s["video_url"]); r.raise_for_status()
+                    clip = Path(td) / f"clip_{i}.mp4"; clip.write_bytes(r.content); local.append(clip)
+            list_file = Path(td) / "list.txt"
+            list_file.write_text("\n".join(f"file '{c}'" for c in local))
+            proc = await asyncio.to_thread(subprocess.run,
+                [ffmpeg_path, "-y", "-f", "concat", "-safe", "0", "-i", str(list_file),
+                 "-c", "copy", str(out_path)], capture_output=True, timeout=180)
+            if proc.returncode != 0:
+                raise HTTPException(500, f"ffmpeg failed: {proc.stderr.decode()[:300]}")
+        return {"ok": True, "download_url": f"/api/storyboards/{sb_id}/download", "scene_count": len(scenes)}
+    except HTTPException: raise
+    except Exception as e:
+        logger.exception("Export error")
+        raise HTTPException(500, f"Export failed: {e}")
+
+@api.get("/storyboards/{sb_id}/download")
+async def download_storyboard(sb_id: str, user=Depends(get_current_user)):
+    from fastapi.responses import FileResponse
+    p = Path(f"/tmp/toonora_exports/{sb_id}.mp4")
+    if not p.exists(): raise HTTPException(404, "Not exported yet")
+    return FileResponse(p, media_type="video/mp4", filename=f"toonora-{sb_id}.mp4")
 
 # ---------- Integration Settings ----------
 INTEGRATIONS_DEFAULT = {
     "resend": {"enabled": False, "api_key_enc": "", "from_email": RESEND_FROM_ENV, "label": "Resend (Email Delivery)"},
     "fal": {"enabled": bool(FAL_KEY), "api_key_enc": encrypt_secret(FAL_KEY) if FAL_KEY else "", "label": "fal.ai (Image/Video Generation)"},
-    "stripe": {"enabled": True, "api_key_enc": "", "label": "Stripe (Payments — Test Mode)", "mode": "test"},
-    "recaptcha": {"enabled": False, "api_key_enc": "", "label": "Google reCAPTCHA"},
+    "stripe": {"enabled": False, "api_key_enc": "", "publishable_key": "", "webhook_secret_enc": "", "label": "Stripe (Payments — Test Mode)", "mode": "test"},
+    "recaptcha": {"enabled": False, "api_key_enc": "", "site_key": "", "label": "Google reCAPTCHA v2"},
     "ffmpeg_export": {"enabled": False, "api_key_enc": "", "label": "MP4 Export (ffmpeg)", "ffmpeg_path": os.environ.get('FFMPEG_PATH', '/usr/bin/ffmpeg')},
 }
 
@@ -786,6 +932,32 @@ class IntegrationUpdate(BaseModel):
     enabled: Optional[bool] = None
     api_key: Optional[str] = None  # plain text; will be encrypted server-side
     from_email: Optional[str] = None
+    site_key: Optional[str] = None       # public reCAPTCHA site key
+    publishable_key: Optional[str] = None  # public Stripe pk
+    webhook_secret: Optional[str] = None   # Stripe webhook secret (encrypted)
+    mode: Optional[str] = None             # stripe test/live
+
+# ---------- reCAPTCHA verification ----------
+async def verify_captcha(token: Optional[str], remote_ip: Optional[str] = None) -> bool:
+    integ = await get_integration("recaptcha")
+    if not integ.get("enabled"):
+        return True  # safe fallback: not required
+    secret = await integration_key("recaptcha")
+    if not secret:
+        logger.warning("reCAPTCHA enabled but no secret configured; allowing")
+        return True
+    if not token:
+        return False
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=10) as hc:
+            r = await hc.post("https://www.google.com/recaptcha/api/siteverify",
+                              data={"secret": secret, "response": token, "remoteip": remote_ip or ""})
+            data = r.json()
+            return bool(data.get("success"))
+    except Exception:
+        logger.exception("captcha verify error")
+        return False
 
 # ---------- Admin ----------
 @api.get("/admin/stats")
@@ -851,6 +1023,9 @@ async def admin_get_settings(admin=Depends(get_admin)):
             "masked_key": mask_secret(key),
             "from_key_source": "database" if integ.get("api_key_enc") else ("environment" if env_map.get(name) else "none"),
             "from_email": integ.get("from_email"),
+            "site_key": integ.get("site_key"),
+            "publishable_key": integ.get("publishable_key"),
+            "has_webhook_secret": bool(integ.get("webhook_secret_enc")),
             "mode": integ.get("mode"),
             "ffmpeg_path": integ.get("ffmpeg_path"),
             "env_fallback_available": env_map.get(name, False),

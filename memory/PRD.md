@@ -67,7 +67,15 @@ Build "Toonora AI" — a full-stack, premium, dark creative-studio web app for A
 - Storyboard project export (mp4 stitching)
 - Character insertion into prompts
 
-## Update — Feb 2026 (Integrations & Admin Settings)
+## Update — Feb 2026 (reCAPTCHA + Stripe Checkout + MP4 Export scaffolding)
+- **reCAPTCHA middleware** on `/auth/signup` — verifies token with Google when integration enabled + secret configured; bypassed safely when disabled
+- **Frontend captcha widget** renders on Signup only when admin has enabled reCAPTCHA and provided site_key
+- **Stripe Checkout Session** — `/api/billing/checkout` creates a real Stripe session (subscription or one-time payment) when Stripe is enabled + a real API key (not sk_test_emergent placeholder) is configured; otherwise falls back to mock instant-grant with `mock:true` flag
+- **Stripe webhook** — `/api/billing/webhook` verifies signature (when webhook_secret configured) and grants credits on `checkout.session.completed`
+- **MP4 Export** — `/api/storyboards/{id}/export` uses ffmpeg concat demuxer to stitch scene clips; disabled by default with clear error message; validates that all scenes have video_url; `/api/storyboards/{id}/download` streams the final MP4
+- **AdminSettings extended** — new fields per integration: reCAPTCHA `site_key`, Stripe `publishable_key`/`webhook_secret`/`mode` (test/live). All secrets encrypted at rest, masked previews only
+- **Public config endpoint** `/api/config/public` — non-sensitive flags for the frontend (which integrations are live, mock mode, publishable keys)
+
 - Added **Resend email delivery** structure with dev fallback (logs to console when disabled/no key)
 - Verification + password reset emails now go through `send_email()` helper (HTML templates included)
 - Added `.env` placeholders: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RECAPTCHA_SECRET`, `FFMPEG_PATH`, `SETTINGS_ENCRYPTION_KEY`

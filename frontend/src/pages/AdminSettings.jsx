@@ -27,14 +27,19 @@ export default function AdminSettings() {
 
   const saveKey = async (name) => {
     const val = editing[name] || {};
-    if (!val.api_key && !val.from_email) return toast.error("Nothing to save");
+    if (!val.api_key && !val.from_email && !val.site_key && !val.publishable_key && !val.webhook_secret && !val.mode)
+      return toast.error("Nothing to save");
     setBusy(true);
     try {
       await api.put(`/admin/settings/${name}`, {
         api_key: val.api_key || undefined,
         from_email: val.from_email || undefined,
+        site_key: val.site_key || undefined,
+        publishable_key: val.publishable_key || undefined,
+        webhook_secret: val.webhook_secret || undefined,
+        mode: val.mode || undefined,
       });
-      toast.success("Saved (encrypted)");
+      toast.success("Saved (secrets encrypted)");
       setEditing({ ...editing, [name]: {} });
       load();
     } catch { toast.error("Failed"); } finally { setBusy(false); }
@@ -107,6 +112,50 @@ export default function AdminSettings() {
                       onChange={(e) => setEditing({ ...editing, [it.name]: { ...editState, from_email: e.target.value } })}
                       className="mt-2 bg-[#0A0A0B] border-white/10" />
                     <div className="text-[11px] text-zinc-600 mt-1">Currently: <span className="text-zinc-400">{it.from_email}</span></div>
+                  </div>
+                )}
+                {it.name === "recaptcha" && (
+                  <div>
+                    <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Site key (public)</label>
+                    <Input data-testid="recap-site-key" placeholder={it.site_key || "6Lc..."}
+                      value={editState.site_key || ""}
+                      onChange={(e) => setEditing({ ...editing, [it.name]: { ...editState, site_key: e.target.value } })}
+                      className="mt-2 bg-[#0A0A0B] border-white/10 font-mono" />
+                    <div className="text-[11px] text-zinc-600 mt-1">Server-side secret is the API key above.</div>
+                  </div>
+                )}
+                {it.name === "stripe" && (
+                  <>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Publishable key (pk_)</label>
+                      <Input data-testid="stripe-pk" placeholder={it.publishable_key || "pk_test_…"}
+                        value={editState.publishable_key || ""}
+                        onChange={(e) => setEditing({ ...editing, [it.name]: { ...editState, publishable_key: e.target.value } })}
+                        className="mt-2 bg-[#0A0A0B] border-white/10 font-mono" />
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Webhook signing secret (whsec_)</label>
+                      <Input data-testid="stripe-whsec" type="password" placeholder={it.has_webhook_secret ? "•••• configured" : "whsec_…"}
+                        value={editState.webhook_secret || ""}
+                        onChange={(e) => setEditing({ ...editing, [it.name]: { ...editState, webhook_secret: e.target.value } })}
+                        className="mt-2 bg-[#0A0A0B] border-white/10 font-mono" />
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Mode</label>
+                      <select data-testid="stripe-mode" value={editState.mode || it.mode || "test"}
+                        onChange={(e) => setEditing({ ...editing, [it.name]: { ...editState, mode: e.target.value } })}
+                        className="mt-2 w-full bg-[#0A0A0B] border border-white/10 rounded-md h-10 px-3 text-sm">
+                        <option value="test">Test</option>
+                        <option value="live">Live</option>
+                      </select>
+                      <div className="text-[11px] text-zinc-600 mt-1">Currently: <span className="text-zinc-400">{it.mode || "test"}</span></div>
+                    </div>
+                    <div className="col-span-full text-[11px] text-zinc-500">Webhook URL: <code className="text-zinc-300">{window.location.origin}/api/billing/webhook</code></div>
+                  </>
+                )}
+                {it.name === "ffmpeg_export" && (
+                  <div className="col-span-full text-xs text-zinc-500">
+                    ffmpeg path: <code className="text-zinc-300">{it.ffmpeg_path}</code>. Export requires all scenes to have generated video clips.
                   </div>
                 )}
               </div>
