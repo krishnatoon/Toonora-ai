@@ -95,3 +95,16 @@ Build "Toonora AI" — a full-stack, premium, dark creative-studio web app for A
 - Content-safety moderation before generation
 - Team collaboration on projects
 - Password strength meter
+
+## Regression — Feb 2026 (iteration_2)
+- Full regression pass in safe/mock mode: **21/21 backend + 12/12 frontend flows PASS**
+- Safe-mode invariants verified: resend/fal/stripe/recaptcha/ffmpeg_export all DISABLED
+- Storyboard export correctly returns "MP4 export is disabled" (400)
+- Invalid Google session returns 401 as expected
+- New pytest suite added: `/app/backend/tests/backend_test.py`
+- No bugs found → no fixes required in this session
+
+## Code-review notes (deferred, not blocking)
+- `server.py` (~1155 lines) → split into `auth`, `generation`, `admin`, `billing`, `storyboards` modules when refactor is prioritised
+- `/api/llm/enhance` silent echo fallback → add server log when Claude call fails so it's visible in mock mode
+- Storyboard MP4 export runs in-process (subprocess + httpx) → move to background worker before enabling in production
