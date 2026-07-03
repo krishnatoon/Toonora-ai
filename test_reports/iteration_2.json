@@ -1,0 +1,33 @@
+{
+  "summary": "Full regression pass for Toonora AI in mock/safe mode. 21/21 backend pytest tests pass and all critical frontend flows verified via Playwright (login, dashboard testids, create-image generation to results-gallery, credits buy-100 updates balance, projects CRUD via new-proj-btn/proj-name/proj-save, storyboard load, admin RBAC guard, admin/settings integrations, mobile landing no overflow, invalid login shows 'Invalid credentials' toast, google-callback with no session_id redirects to /). All 5 integrations (resend, fal, stripe, recaptcha, ffmpeg_export) confirmed DISABLED in /api/admin/settings. Storyboard export correctly returns 400 with 'MP4 export is disabled' message.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py is 1155 lines — consider splitting into modules (auth, generation, admin, billing, storyboards) for maintainability.",
+    "LLM enhance may still silently fall back to echo (unchanged prompt) — acceptable in mock mode but log the fallback path so it's obvious when Claude fails to respond.",
+    "Storyboard MP4 export happens in-process with subprocess+httpx — when enabled in production, move to a background worker to avoid blocking the FastAPI event loop."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (new — pytest suite covering 21 endpoints)"
+  ],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100% (12/12 flows)"},
+  "test_credentials": "demo@toonora.ai / demo1234 and admin@toonora.ai / admin1234 (from /app/memory/test_credentials.md) — both work.",
+  "seed_data_creation": "Auto-seeded by backend on startup. Test suite additionally created TEST_ prefixed signup users, characters, storyboards, and projects (projects cleaned up).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend token JSON key is 'token' (not 'access_token'). Image gen response shape is {status, outputs:[{id,url,provider}], credits_used} — NOT 'image_urls'. Signup payload uses 'display_name'. Login button waits for /dashboard navigation via SPA transition — allow ~3-5s. Pytest addopts pins -n 2 --dist loadscope; use -n 0 to run serially. All 5 integrations remain DISABLED in safe mode as required.",
+  "safe_mode_verified": {
+    "resend_enabled": false,
+    "fal_enabled": false,
+    "stripe_enabled": false,
+    "recaptcha_enabled": false,
+    "ffmpeg_export_enabled": false,
+    "storyboard_export_returns_disabled_error": true,
+    "google_session_invalid_returns_401": true
+  }
+}

@@ -20,6 +20,23 @@ function Ext({ href, children }) {
 }
 function Code({ children }) { return <code className="text-xs bg-[#0A0A0B] border border-white/10 rounded px-1.5 py-0.5 font-mono text-zinc-300">{children}</code>; }
 
+function Check({ children, tid }) {
+  return (
+    <label data-testid={tid} className="flex items-start gap-3 py-2 cursor-pointer group">
+      <input type="checkbox" className="mt-0.5 w-4 h-4 rounded border-white/20 bg-[#0A0A0B] accent-[#FA5252] cursor-pointer" />
+      <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{children}</span>
+    </label>
+  );
+}
+function ChecklistGroup({ title, children, tid }) {
+  return (
+    <div data-testid={tid} className="mt-4 first:mt-0">
+      <div className="font-display text-sm font-semibold text-white uppercase tracking-[0.15em] mb-2 border-b border-white/10 pb-2">{title}</div>
+      <div className="space-y-0.5">{children}</div>
+    </div>
+  );
+}
+
 export default function AdminHelp() {
   return (
     <div className="max-w-4xl mx-auto space-y-6" data-testid="admin-help-page">
@@ -102,6 +119,85 @@ export default function AdminHelp() {
         <span>Ready to configure? Head to Integrations.</span>
         <Link to="/admin/settings" className="text-[#FA5252] hover:underline inline-flex items-center gap-1 font-medium" data-testid="help-cta">Go to settings <ArrowRight size={14} /></Link>
       </div>
+
+      <Section icon={Rocket} title="Pre-Launch Checklist — before Stripe LIVE Mode" testid="help-launch-checklist">
+        <div className="p-3 rounded-lg bg-[#FA5252]/10 border border-[#FA5252]/30 text-[#FA5252] text-xs mb-4">
+          Do NOT switch Stripe to Live Mode until every item below is checked off in production with real users test-driving the flow. Track your progress by ticking each box.
+        </div>
+
+        <ChecklistGroup title="1. Authentication & Email" tid="launch-auth">
+          <Check tid="chk-email-signup">Signed up a fresh test user with a real email address (not @toonora.ai)</Check>
+          <Check tid="chk-email-received">Received the verification email in the inbox (from your verified Resend sender)</Check>
+          <Check tid="chk-email-code-works">Entered the code and confirmed the 3-day trial started with 100 credits granted</Check>
+          <Check tid="chk-forgot">Triggered "Forgot password" — received reset email and successfully reset</Check>
+          <Check tid="chk-google">Signed in via Google → confirmed session persists and profile menu shows correct email</Check>
+          <Check tid="chk-guard">Verified that visiting /dashboard while logged out redirects to /login</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="2. CAPTCHA Enforcement" tid="launch-captcha">
+          <Check tid="chk-captcha-widget">reCAPTCHA widget appears on the Signup page (only when enabled)</Check>
+          <Check tid="chk-captcha-block">Attempted signup without solving captcha — was rejected with "Captcha verification failed"</Check>
+          <Check tid="chk-captcha-pass">Attempted signup after solving captcha — succeeded</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="3. Real AI Generation" tid="launch-ai">
+          <Check tid="chk-fal-t2i">fal.ai enabled — generated a text-to-image and confirmed a real fal.ai URL (not the mock URLs) is returned</Check>
+          <Check tid="chk-fal-i2i">Generated an image-to-image variation and confirmed 2 credits were deducted per image</Check>
+          <Check tid="chk-fal-t2v">Generated an 8-second text-to-video and confirmed 10 credits deducted</Check>
+          <Check tid="chk-fal-i2v">Animated a still image (10s) and confirmed 15 credits deducted</Check>
+          <Check tid="chk-fal-storyboard">Generated a storyboard, then animated each scene end-to-end</Check>
+          <Check tid="chk-fal-cost">Confirmed the fal.ai dashboard shows matching billed usage for the above tests</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="4. Credit System Integrity" tid="launch-credits">
+          <Check tid="chk-credit-topbar">Credit balance in the top nav updates in real time after every generation</Check>
+          <Check tid="chk-credit-block">Ran a user's credits to zero — new generation attempt blocked with the "Insufficient credits" upgrade modal</Check>
+          <Check tid="chk-credit-tx-log">Every generation appears in the Credits → Transaction history with correct feature, delta, and balance_after</Check>
+          <Check tid="chk-daily-limit">On a fresh trial user, hit the 10/day text-to-image limit — subsequent request refused with clear message</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="5. Failed-Generation Refunds" tid="launch-refunds">
+          <Check tid="chk-refund-provider">Simulated a provider failure (temporarily bad model ID) — confirmed generation marks as failed and credits were refunded</Check>
+          <Check tid="chk-refund-tx">Refund appears as a positive credit "refund" transaction in the ledger tied to the same generation_id</Check>
+          <Check tid="chk-refund-ui">User sees a "Retry" button on the failed generation and an error toast explaining what happened</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="6. Stripe Test Mode — full dry run" tid="launch-stripe-test">
+          <Check tid="chk-stripe-test-keys">Stripe pk_test + sk_test configured, integration toggled On, mode = Test</Check>
+          <Check tid="chk-stripe-checkout-pack">Bought a 100-credit pack via Stripe Checkout using card 4242 4242 4242 4242 — redirected back with success</Check>
+          <Check tid="chk-stripe-checkout-sub">Subscribed to Starter plan via Stripe Checkout with a test card</Check>
+          <Check tid="chk-stripe-cancel">Canceled a Stripe Checkout session mid-flow — no credits granted, no half-state left in DB</Check>
+          <Check tid="chk-stripe-webhook">Webhook endpoint configured in Stripe Dashboard (test-mode) pointing to /api/billing/webhook</Check>
+          <Check tid="chk-stripe-webhook-secret">Webhook signing secret (whsec_...) saved in Admin → Integrations</Check>
+          <Check tid="chk-stripe-webhook-fired">Test payment triggered checkout.session.completed → credits granted only after webhook received (verified in server logs)</Check>
+          <Check tid="chk-stripe-refund">Issued a test refund from Stripe Dashboard — plan to handle refund reconciliation in your admin ledger</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="7. Security Review" tid="launch-security">
+          <Check tid="chk-sec-secrets">No API keys visible in frontend source, network responses, or browser DevTools — verified via masked previews only</Check>
+          <Check tid="chk-sec-cors">CORS_ORIGINS in backend .env restricted to your production domain (not "*")</Check>
+          <Check tid="chk-sec-jwt">JWT_SECRET rotated to a strong random value in production .env</Check>
+          <Check tid="chk-sec-enc">SETTINGS_ENCRYPTION_KEY rotated and backed up in a password manager</Check>
+          <Check tid="chk-sec-admin">All admin accounts use strong unique passwords; /admin/* routes tested to reject non-admin JWTs</Check>
+          <Check tid="chk-sec-https">Frontend served exclusively over HTTPS; no mixed content warnings</Check>
+          <Check tid="chk-sec-webhook-sig">Webhook rejects requests with missing or invalid Stripe-Signature header</Check>
+          <Check tid="chk-sec-bruteforce">Login endpoint tested against brute force — consider adding fail2ban / rate limit at the ingress</Check>
+        </ChecklistGroup>
+
+        <ChecklistGroup title="8. Production Domain & Ops" tid="launch-ops">
+          <Check tid="chk-domain">Custom production domain connected (not the *.preview.emergentagent.com URL)</Check>
+          <Check tid="chk-resend-domain">Resend sender domain matches production domain and shows "Verified" in Resend dashboard</Check>
+          <Check tid="chk-recaptcha-domain">reCAPTCHA site key allowlist includes production domain</Check>
+          <Check tid="chk-stripe-live-webhook">Separate Live-mode webhook endpoint added in Stripe Dashboard (different whsec_ from test)</Check>
+          <Check tid="chk-tos">Terms of Service and Privacy Policy pages live and linked from footer</Check>
+          <Check tid="chk-backups">MongoDB backups configured; verified you can restore from snapshot</Check>
+        </ChecklistGroup>
+
+        <div className="mt-6 p-4 rounded-xl border border-[#FBBF24]/30 bg-[#FBBF24]/5 text-[#FBBF24] text-sm flex gap-3">
+          <CheckSquare size={20} className="flex-shrink-0 mt-0.5" />
+          <div><b>Only when every box above is checked</b> should you switch Stripe → Live Mode in Admin → Integrations. The "LIVE MODE" red badge is your final safeguard.</div>
+        </div>
+      </Section>
     </div>
   );
 }
