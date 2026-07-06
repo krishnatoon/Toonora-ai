@@ -43,11 +43,7 @@ const queue = loading
     ]
   : [];
   const cost = duration === 8 ? 10 : 15;
-  const filteredResults = results.filter((item) =>
-  (item.url || "")
-    .toLowerCase()
-    .includes(gallerySearch.toLowerCase())
-);
+ 
 
   const generate = async () => {
     if (!prompt) return toast.error("Enter a prompt");
