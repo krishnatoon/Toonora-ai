@@ -133,6 +133,24 @@ const queue = loading
       </div>
 
       <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-6 min-h-[400px]" data-testid="video-preview">
+        <GenerationStats
+  images={0}
+  videos={video ? 1 : 0}
+  creditsUsed={video ? cost : 0}
+  runs={video ? 1 : 0}
+/>
+
+<GenerationQueue
+  items={queue}
+/>
+
+<GalleryToolbar
+  query={gallerySearch}
+  onQueryChange={setGallerySearch}
+  view={galleryView}
+  onViewChange={setGalleryView}
+  onDownloadAll={() => {}}
+/>
         <h2 className="font-display text-xl font-semibold mb-4">Preview</h2>
         {loading && <div className="aspect-video bg-white/5 rounded-lg animate-pulse grid place-items-center text-zinc-500">Rendering…</div>}
         {!loading && !video && <div className="text-zinc-500 text-sm">Your animation will appear here.</div>}
