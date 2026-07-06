@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+
 
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,8 @@ import { Sparkles, Download, RefreshCw, Loader2 } from "lucide-react";
 const STYLES = ["3D cartoon", "kids animation", "anime", "realistic cinematic", "watercolor", "fantasy", "digital art"];
 const RATIOS = ["1:1", "9:16", "16:9"];
 
-export default function CreateImage() {const { user } = useAuth();
+export default function CreateImage() {
+  const { user } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [neg, setNeg] = useState("");
   const [style, setStyle] = useState("realistic cinematic");
