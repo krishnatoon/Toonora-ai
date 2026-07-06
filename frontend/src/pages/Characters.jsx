@@ -1,3 +1,11 @@
+import {
+    Search,
+    Filter,
+    Star,
+    Users,
+    ImageIcon,
+    Sparkles
+} from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -11,6 +19,8 @@ export default function Characters() {
   const [chars, setChars] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+const [category, setCategory] = useState("All");
   const [form, setForm] = useState({ name: "", age_range: "", appearance: "", clothing: "", personality: "", art_style: "" });
 
   const load = async () => { const { data } = await api.get("/characters"); setChars(data); };
@@ -28,52 +38,223 @@ export default function Characters() {
     finally { setLoading(false); }
   };
   const del = async (id) => { await api.delete(`/characters/${id}`); load(); };
+  const filteredCharacters = chars.filter((character) => {
+  return (
+    character.name?.toLowerCase().includes(search.toLowerCase()) ||
+    character.appearance?.toLowerCase().includes(search.toLowerCase())
+  );
+});
 
   return (
     <div className="max-w-7xl mx-auto" data-testid="characters-page">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Character Library</h1>
-          <p className="text-zinc-500 text-sm mt-1">Reusable characters · 5 credits each</p>
+      <div className="mb-8 space-y-6">
+  <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    <div>
+      <div className="mb-3 flex items-center gap-3">
+        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500">
+          <Users className="h-6 w-6 text-white" />
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="new-character-btn" className="bg-[#FA5252] hover:bg-[#E03131] rounded-lg"><Plus size={14} className="mr-1" /> New Character</Button>
-          </DialogTrigger>
-          <DialogContent className="bg-[#121214] border-white/10 text-white max-w-lg">
-            <DialogHeader><DialogTitle className="font-display">New Character</DialogTitle></DialogHeader>
-            <div className="space-y-3">
-              <Input data-testid="char-name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-[#0A0A0B] border-white/10" />
-              <Input data-testid="char-age" placeholder="Age range (e.g. child, teen, adult)" value={form.age_range} onChange={(e) => setForm({ ...form, age_range: e.target.value })} className="bg-[#0A0A0B] border-white/10" />
-              <Textarea data-testid="char-appearance" placeholder="Appearance" value={form.appearance} onChange={(e) => setForm({ ...form, appearance: e.target.value })} className="bg-[#0A0A0B] border-white/10" />
-              <Input data-testid="char-clothing" placeholder="Clothing" value={form.clothing} onChange={(e) => setForm({ ...form, clothing: e.target.value })} className="bg-[#0A0A0B] border-white/10" />
-              <Input data-testid="char-personality" placeholder="Personality" value={form.personality} onChange={(e) => setForm({ ...form, personality: e.target.value })} className="bg-[#0A0A0B] border-white/10" />
-              <Input data-testid="char-style" placeholder="Art style" value={form.art_style} onChange={(e) => setForm({ ...form, art_style: e.target.value })} className="bg-[#0A0A0B] border-white/10" />
-              <Button data-testid="char-save" onClick={create} disabled={loading} className="w-full bg-[#FA5252] hover:bg-[#E03131]">
-                {loading ? <Loader2 className="animate-spin mr-2" size={14} /> : null} Create Character (5 credits)
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+
+        <div>
+          <h1 className="font-display text-4xl font-bold">
+            Character Library
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Create reusable AI characters for every project.
+          </p>
+        </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {chars.map((c) => (
-          <div key={c.id} className="rounded-xl border border-white/10 bg-[#121214] overflow-hidden group" data-testid={`char-${c.id}`}>
-            <img src={c.reference_image_url} alt="" className="aspect-square w-full object-cover group-hover:scale-[1.02] transition-transform" />
-            <div className="p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="font-display font-semibold">{c.name}</div>
-                  <div className="text-xs text-zinc-500 mt-1">{c.art_style || "—"}</div>
-                </div>
-                <button onClick={() => del(c.id)} data-testid={`char-del-${c.id}`} className="text-zinc-500 hover:text-[#FA5252]"><Trash2 size={14} /></button>
-              </div>
-              <p className="text-xs text-zinc-400 mt-2 line-clamp-2">{c.appearance}</p>
-            </div>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+          <div className="text-xs uppercase tracking-[0.18em] text-zinc-500">
+            Characters
           </div>
+          <div className="mt-1 text-xl font-bold text-white">
+            {chars.length}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+          <div className="text-xs uppercase tracking-[0.18em] text-zinc-500">
+            Cost
+          </div>
+          <div className="mt-1 text-xl font-bold text-yellow-400">
+            5 credits
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div className="flex flex-col gap-3">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search characters..."
+          className="w-full pl-10 lg:w-80"
+        />
+      </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Button data-testid="new-character-btn" variant="gradient">
+            <Plus size={14} className="mr-1" />
+            New Character
+          </Button>
+        </DialogTrigger>
+
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display">
+              New Character
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <Input
+              data-testid="char-name"
+              placeholder="Name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+
+            <Input
+              data-testid="char-age"
+              placeholder="Age range (e.g. child, teen, adult)"
+              value={form.age_range}
+              onChange={(e) => setForm({ ...form, age_range: e.target.value })}
+            />
+
+            <Textarea
+              data-testid="char-appearance"
+              placeholder="Appearance"
+              value={form.appearance}
+              onChange={(e) => setForm({ ...form, appearance: e.target.value })}
+            />
+
+            <Input
+              data-testid="char-clothing"
+              placeholder="Clothing"
+              value={form.clothing}
+              onChange={(e) => setForm({ ...form, clothing: e.target.value })}
+            />
+
+            <Input
+              data-testid="char-personality"
+              placeholder="Personality"
+              value={form.personality}
+              onChange={(e) => setForm({ ...form, personality: e.target.value })}
+            />
+
+            <Input
+              data-testid="char-style"
+              placeholder="Art style"
+              value={form.art_style}
+              onChange={(e) => setForm({ ...form, art_style: e.target.value })}
+            />
+
+            <Button
+              data-testid="char-save"
+              onClick={create}
+              disabled={loading}
+              variant="gradient"
+              className="w-full"
+            >
+              {loading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              Create Character (5 credits)
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  </div>
+</div>
+      <div className="mb-6 flex flex-wrap gap-2">
+  {["All", "3D cartoon", "anime", "realistic cinematic", "fantasy", "kids animation"].map((item) => (
+    <button
+      key={item}
+      type="button"
+      onClick={() => setCategory(item)}
+      className={`rounded-full border px-4 py-2 text-sm transition ${
+        category === item
+          ? "border-violet-500 bg-violet-500/10 text-white"
+          : "border-white/10 text-zinc-400 hover:border-white/20 hover:text-white"
+      }`}
+    >
+      {item}
+    </button>
+  ))}
+</div>
+
+      <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {filteredCharacters.map((c) => (
+          <div
+  key={c.id}
+  className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-all duration-300 hover:border-violet-500/40 hover:-translate-y-1 hover:shadow-2xl"
+  data-testid={`char-${c.id}`}
+>
+  <div className="relative overflow-hidden">
+    <img
+      src={c.reference_image_url}
+      alt={c.name}
+      className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-110"
+    />
+
+    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+    <button
+      onClick={() => del(c.id)}
+      data-testid={`char-del-${c.id}`}
+      className="absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white transition hover:bg-red-500"
+    >
+      <Trash2 className="h-4 w-4" />
+    </button>
+  </div>
+
+  <div className="space-y-3 p-4">
+    <div className="flex items-center justify-between">
+      <div>
+        <h3 className="font-display text-lg font-bold">
+          {c.name}
+        </h3>
+
+        <div className="mt-1 text-xs text-zinc-500">
+          {c.art_style || "Custom Style"}
+        </div>
+      </div>
+
+      <Star className="h-5 w-5 text-yellow-400" />
+    </div>
+
+    <p className="line-clamp-3 text-sm text-zinc-400">
+      {c.appearance}
+    </p>
+
+    <div className="flex gap-2">
+      <Button
+        size="sm"
+        variant="glass"
+        className="flex-1"
+      >
+        Use
+      </Button>
+
+      <Button
+        size="sm"
+        variant="gradient"
+        className="flex-1"
+      >
+        Edit
+      </Button>
+    </div>
+  </div>
+</div>
         ))}
-        {chars.length === 0 && <div className="col-span-full text-zinc-500 text-center py-16">No characters yet.</div>}
+       {filteredCharacters.length === 0 && ( && <div className="col-span-full text-zinc-500 text-center py-16">No characters yet.</div>}
       </div>
     </div>
   );
