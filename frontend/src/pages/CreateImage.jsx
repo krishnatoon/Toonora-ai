@@ -158,8 +158,7 @@ const queue = loading
   onAction={generate}
 />
          
-            {loading ? <Loader2 className="animate-spin mr-2" size={14} /> : null} Generate
-          </Button>
+          
         </div>
       </div>
 
