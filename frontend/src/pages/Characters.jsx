@@ -195,6 +195,7 @@ const [category, setCategory] = useState("All");
       {filteredCharacters.map((c) => (
           <div
   key={c.id}
+              onClick={() => setSelectedCharacter(c)}
   className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-all duration-300 hover:border-violet-500/40 hover:-translate-y-1 hover:shadow-2xl"
   data-testid={`char-${c.id}`}
 >
@@ -257,6 +258,76 @@ const [category, setCategory] = useState("All");
         ))}
        {filteredCharacters.length === 0 && ( && <div className="col-span-full text-zinc-500 text-center py-16">No characters yet.</div>}
       </div>
+        {selectedCharacter && (
+  <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-white/10 bg-[#0F0F11] p-6 shadow-2xl overflow-y-auto">
+
+    <div className="flex items-center justify-between">
+      <h2 className="font-display text-2xl font-bold">
+        {selectedCharacter.name}
+      </h2>
+
+      <button
+        onClick={() => setSelectedCharacter(null)}
+        className="text-zinc-400 hover:text-white"
+      >
+        ✕
+      </button>
+    </div>
+
+    <img
+      src={selectedCharacter.reference_image_url}
+      alt={selectedCharacter.name}
+      className="mt-6 aspect-square w-full rounded-xl object-cover"
+    />
+
+    <div className="mt-6 space-y-5">
+
+      <div>
+        <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+          Art Style
+        </div>
+
+        <div className="mt-1">
+          {selectedCharacter.art_style}
+        </div>
+      </div>
+
+      <div>
+        <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+          Appearance
+        </div>
+
+        <p className="mt-1 text-zinc-300">
+          {selectedCharacter.appearance}
+        </p>
+      </div>
+
+      <div>
+        <div className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+          Personality
+        </div>
+
+        <p className="mt-1 text-zinc-300">
+          {selectedCharacter.personality}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+
+        <Button variant="gradient">
+          Use in Image
+        </Button>
+
+        <Button variant="glass">
+          Use in Video
+        </Button>
+
+      </div>
+
+    </div>
+
+  </div>
+)}
     </div>
   );
 }
