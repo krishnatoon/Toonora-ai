@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthContext";
 import {
   PromptTemplates,
   GenerationStats,
@@ -17,7 +18,7 @@ import { Sparkles, Download, RefreshCw, Loader2 } from "lucide-react";
 const STYLES = ["3D cartoon", "kids animation", "anime", "realistic cinematic", "watercolor", "fantasy", "digital art"];
 const RATIOS = ["1:1", "9:16", "16:9"];
 
-export default function CreateImage() {
+export default function CreateImage(const { user } = useAuth();) {
   const [prompt, setPrompt] = useState("");
   const [neg, setNeg] = useState("");
   const [style, setStyle] = useState("realistic cinematic");
@@ -46,6 +47,9 @@ const queue = loading
   const isI2I = !!source;
   const perImg = isI2I ? 2 : 0;
   const cost = perImg * count;
+  const filteredResults = results.filter((item) =>
+  item.url.toLowerCase().includes(gallerySearch.toLowerCase())
+);
 
   const enhance = async () => {
     if (!prompt) return;
@@ -151,7 +155,7 @@ const queue = loading
         </div>
 
         <CreditInfo
-  balance={250}
+  balance={user?.credits ?? 0}
   cost={cost}
   loading={loading}
   actionLabel="Generate Images"
@@ -188,12 +192,12 @@ const queue = loading
           </div>
         )}
 
-        {!loading && results.length === 0 && (
+        {!loading && filteredResults.length === 0 && (
           <div className="text-zinc-500 text-sm">Your generations will appear here.</div>
         )}
-        {!loading && results.length > 0 && (
-          <div className={`grid gap-4 ${results.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-            {results.map((r) => (
+        {!loading && filteredResults.length > 0 && (
+          <div className={`grid gap-4 ${filteredResults.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {filteredResults.map((r) => (
               <div key={r.id} className="rounded-lg overflow-hidden border border-white/10 group relative">
                 <img src={r.url} alt="" className="w-full aspect-square object-cover" />
                 <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
