@@ -1,7 +1,17 @@
+import {
+  PromptTemplates,
+  GenerationStats,
+  CreditInfo,
+  GenerationQueue,
+  GalleryToolbar,
+} from "@/components/studio";
 import { useState } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+<PromptTemplates
+  onSelect={(value) => setPrompt(value)}
+/>
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Sparkles, Download, RefreshCw, Loader2 } from "lucide-react";
@@ -20,6 +30,20 @@ export default function CreateImage() {
   const [loading, setLoading] = useState(false);
   const [enhLoading, setEnhLoading] = useState(false);
   const [results, setResults] = useState([]);
+  const [gallerySearch, setGallerySearch] = useState("");
+const [galleryView, setGalleryView] = useState("grid");
+
+const queue = loading
+  ? [
+      {
+        id: "current",
+        title: "Generating Images",
+        description: "AI is creating your images...",
+        status: "processing",
+        progress: 65,
+      },
+    ]
+  : [];
 
   const isI2I = !!source;
   const perImg = isI2I ? 2 : 0;
@@ -125,7 +149,13 @@ export default function CreateImage() {
             className="mt-2 bg-[#121214] border-white/10" />
         </div>
 
-        <div className="p-4 rounded-lg border border-white/10 bg-[#121214] flex items-center justify-between">
+        <CreditInfo
+  balance={250}
+  cost={cost}
+  loading={loading}
+  actionLabel="Generate Images"
+  onAction={generate}
+/>
           <div><div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Cost</div>
             <div className="font-display text-2xl font-bold text-[#FBBF24]">{cost} credits</div></div>
           <Button data-testid="generate-btn" onClick={generate} disabled={loading} className="bg-[#FA5252] hover:bg-[#E03131] text-white rounded-lg px-6">
@@ -135,6 +165,13 @@ export default function CreateImage() {
       </div>
 
       <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-6 min-h-[400px]" data-testid="results-gallery">
+    <GalleryToolbar
+  query={gallerySearch}
+  onQueryChange={setGallerySearch}
+  view={galleryView}
+  onViewChange={setGalleryView}
+  onDownloadAll={() => {}}
+/>
         <h2 className="font-display text-xl font-semibold mb-4">Results</h2>
         {loading && (
           <div className="grid grid-cols-2 gap-4">
@@ -143,6 +180,15 @@ export default function CreateImage() {
             ))}
           </div>
         )}
+  <GenerationStats
+  images={results.length}
+  videos={0}
+  creditsUsed={cost}
+  runs={results.length}
+/>
+  <GenerationQueue
+  items={queue}
+/>
         {!loading && results.length === 0 && (
           <div className="text-zinc-500 text-sm">Your generations will appear here.</div>
         )}
@@ -164,4 +210,6 @@ export default function CreateImage() {
       </div>
     </div>
   );
-}
+}    
+
+
