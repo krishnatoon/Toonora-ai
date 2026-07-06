@@ -1,3 +1,12 @@
+import { useAuth } from "@/context/AuthContext";
+
+import {
+  PromptTemplates,
+  GenerationStats,
+  CreditInfo,
+  GenerationQueue,
+  GalleryToolbar,
+} from "@/components/studio";
 import { useState } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -10,6 +19,7 @@ const STYLES = ["cinematic", "cartoon", "anime", "fantasy", "realistic", "kids s
 const CAMERAS = ["static", "zoom in", "zoom out", "pan left", "pan right", "orbit", "cinematic tracking"];
 
 export default function CreateVideo() {
+  const { user } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [neg, setNeg] = useState("");
   const [style, setStyle] = useState("cinematic");
@@ -18,6 +28,20 @@ export default function CreateVideo() {
   const [ratio, setRatio] = useState("16:9");
   const [loading, setLoading] = useState(false);
   const [video, setVideo] = useState(null);
+  const [gallerySearch, setGallerySearch] = useState("");
+const [galleryView, setGalleryView] = useState("grid");
+
+const queue = loading
+  ? [
+      {
+        id: "video",
+        title: "Generating Video",
+        description: "AI is rendering your video...",
+        status: "processing",
+        progress: 65,
+      },
+    ]
+  : [];
   const cost = duration === 8 ? 10 : 15;
 
   const generate = async () => {
