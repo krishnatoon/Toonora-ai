@@ -40,9 +40,15 @@ const [category, setCategory] = useState("All");
   };
   const del = async (id) => { await api.delete(`/characters/${id}`); load(); };
   const filteredCharacters = chars.filter((character) => {
-  return (
+  const matchesSearch =
     character.name?.toLowerCase().includes(search.toLowerCase()) ||
-    character.appearance?.toLowerCase().includes(search.toLowerCase())
+    character.appearance?.toLowerCase().includes(search.toLowerCase());
+
+  if (category === "All") return matchesSearch;
+
+  return (
+    matchesSearch &&
+    character.art_style?.toLowerCase() === category.toLowerCase()
   );
 });
 
@@ -240,21 +246,29 @@ const [category, setCategory] = useState("All");
     </p>
 
     <div className="flex gap-2">
-      <Button
-        size="sm"
-        variant="glass"
-        className="flex-1"
-      >
-        Use
-      </Button>
+     <Button
+  size="sm"
+  variant="glass"
+  className="flex-1"
+  onClick={(e) => {
+    e.stopPropagation();
+    // We'll implement this later
+  }}
+>
+  Use
+</Button>
 
-      <Button
-        size="sm"
-        variant="gradient"
-        className="flex-1"
-      >
-        Edit
-      </Button>
+    <Button
+  size="sm"
+  variant="gradient"
+  className="flex-1"
+  onClick={(e) => {
+    e.stopPropagation();
+    // Edit dialog later
+  }}
+>
+  Edit
+</Button>
     </div>
   </div>
 </div>
