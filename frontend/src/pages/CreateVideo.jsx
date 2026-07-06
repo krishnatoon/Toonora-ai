@@ -43,6 +43,11 @@ const queue = loading
     ]
   : [];
   const cost = duration === 8 ? 10 : 15;
+  const filteredResults = results.filter((item) =>
+  (item.url || "")
+    .toLowerCase()
+    .includes(gallerySearch.toLowerCase())
+);
 
   const generate = async () => {
     if (!prompt) return toast.error("Enter a prompt");
@@ -65,6 +70,10 @@ const queue = loading
           <p className="text-zinc-500 text-sm mt-1">Text-to-video · 10 credits (8s) / 15 credits (10s)</p>
         </div>
         <div>
+           <PromptTemplates
+    onSelect={(value) => setPrompt(value)}
+  />
+
           <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Prompt</label>
           <Textarea data-testid="video-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={5}
             placeholder="A vast alien desert, twin suns setting, a lone traveler on horseback…"
@@ -102,15 +111,31 @@ const queue = loading
               className={`text-xs px-4 py-2 rounded-lg border font-mono ${ratio === r ? "border-[#FA5252] bg-[#FA5252]/10" : "border-white/10 text-zinc-400"}`}>{r}</button>)}
           </div>
         </div>
-        <div className="p-4 rounded-lg border border-white/10 bg-[#121214] flex items-center justify-between">
-          <div><div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Cost</div>
-            <div className="font-display text-2xl font-bold text-[#FBBF24]">{cost} credits</div></div>
-          <Button data-testid="vgenerate-btn" onClick={generate} disabled={loading} className="bg-[#FA5252] hover:bg-[#E03131] rounded-lg px-6">
-            {loading ? <Loader2 className="animate-spin mr-2" size={14} /> : null} Generate
-          </Button>
-        </div>
+       <CreditInfo
+  balance={user?.credits ?? 0}
+  cost={cost}
+  loading={loading}
+  actionLabel="Generate Video"
+  onAction={generate}
+/>
       </div>
       <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-6 min-h-[400px]">
+        <GenerationStats
+  images={0}
+  videos={video ? 1 : 0}
+  creditsUsed={video ? cost : 0}
+  runs={video ? 1 : 0}
+/>
+
+<GenerationQueue items={queue} />
+
+<GalleryToolbar
+  query={gallerySearch}
+  onQueryChange={setGallerySearch}
+  view={galleryView}
+  onViewChange={setGalleryView}
+  onDownloadAll={() => {}}
+/>
         <h2 className="font-display text-xl font-semibold mb-4">Preview</h2>
         {loading && <div className="aspect-video bg-white/5 rounded-lg animate-pulse grid place-items-center text-zinc-500">Rendering…</div>}
         {!loading && !video && <div className="text-zinc-500 text-sm">Your video will appear here.</div>}
