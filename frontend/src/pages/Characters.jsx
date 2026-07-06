@@ -273,8 +273,11 @@ const [category, setCategory] = useState("All");
   </div>
 </div>
         ))}
-       {filteredCharacters.length === 0 && <div className="col-span-full text-zinc-500 text-center py-16">No characters yet.</div>}
-      </div>
+     {filteredCharacters.length === 0 && (
+  <div className="col-span-full py-16 text-center text-zinc-500">
+    No characters found.
+  </div>
+)}
         {selectedCharacter && (
   <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-white/10 bg-[#0F0F11] p-6 shadow-2xl overflow-y-auto">
 
