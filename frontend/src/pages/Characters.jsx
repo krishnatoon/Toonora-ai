@@ -209,7 +209,10 @@ const [category, setCategory] = useState("All");
     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
     <button
-      onClick={() => del(c.id)}
+     onClick={(e) => {
+  e.stopPropagation();
+  del(c.id);
+}}
       data-testid={`char-del-${c.id}`}
       className="absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white transition hover:bg-red-500"
     >
@@ -256,7 +259,7 @@ const [category, setCategory] = useState("All");
   </div>
 </div>
         ))}
-       {filteredCharacters.length === 0 && ( && <div className="col-span-full text-zinc-500 text-center py-16">No characters yet.</div>}
+       {filteredCharacters.length === 0 && <div className="col-span-full text-zinc-500 text-center py-16">No characters yet.</div>}
       </div>
         {selectedCharacter && (
   <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-white/10 bg-[#0F0F11] p-6 shadow-2xl overflow-y-auto">
