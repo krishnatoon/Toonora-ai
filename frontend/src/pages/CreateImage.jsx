@@ -18,7 +18,7 @@ import { Sparkles, Download, RefreshCw, Loader2 } from "lucide-react";
 const STYLES = ["3D cartoon", "kids animation", "anime", "realistic cinematic", "watercolor", "fantasy", "digital art"];
 const RATIOS = ["1:1", "9:16", "16:9"];
 
-export default function CreateImage(const { user } = useAuth();) {
+export default function CreateImage() {const { user } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [neg, setNeg] = useState("");
   const [style, setStyle] = useState("realistic cinematic");
