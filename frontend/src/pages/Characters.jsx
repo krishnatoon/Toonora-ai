@@ -1,10 +1,7 @@
 import {
-    Search,
-    Filter,
-    Star,
-    Users,
-    ImageIcon,
-    Sparkles
+  Search,
+  Star,
+  Users,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
