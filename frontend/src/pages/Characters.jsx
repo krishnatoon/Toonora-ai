@@ -21,6 +21,7 @@ export default function Characters() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
 const [category, setCategory] = useState("All");
+    const [selectedCharacter, setSelectedCharacter] = useState(null);
   const [form, setForm] = useState({ name: "", age_range: "", appearance: "", clothing: "", personality: "", art_style: "" });
 
   const load = async () => { const { data } = await api.get("/characters"); setChars(data); };
