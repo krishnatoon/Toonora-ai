@@ -1,3 +1,12 @@
+import { useAuth } from "@/context/AuthContext";
+
+import {
+  PromptTemplates,
+  GenerationStats,
+  CreditInfo,
+  GenerationQueue,
+  GalleryToolbar,
+} from "@/components/studio";
 import { useState } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -9,6 +18,7 @@ import { Loader2, Upload } from "lucide-react";
 const CAMERAS = ["static", "zoom in", "zoom out", "pan left", "pan right", "orbit", "cinematic tracking"];
 
 export default function AnimateImage() {
+  const { user } = useAuth();
   const [source, setSource] = useState("");
   const [prompt, setPrompt] = useState("");
   const [camera, setCamera] = useState("static");
@@ -17,6 +27,20 @@ export default function AnimateImage() {
   const [ratio, setRatio] = useState("16:9");
   const [loading, setLoading] = useState(false);
   const [video, setVideo] = useState(null);
+  const [gallerySearch, setGallerySearch] = useState("");
+const [galleryView, setGalleryView] = useState("grid");
+
+const queue = loading
+  ? [
+      {
+        id: "animate",
+        title: "Animating Image",
+        description: "AI is creating animation...",
+        status: "processing",
+        progress: 65,
+      },
+    ]
+  : [];
   const cost = duration === 8 ? 10 : 15;
 
   const generate = async () => {
@@ -50,6 +74,9 @@ export default function AnimateImage() {
         </div>
 
         <div>
+          <PromptTemplates
+  onSelect={(value) => setPrompt(value)}
+/>
           <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Motion prompt</label>
           <Textarea data-testid="motion-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)}
             rows={3} placeholder="Gentle wind moves the leaves, lanterns sway softly…"
@@ -96,13 +123,13 @@ export default function AnimateImage() {
           </div>
         </div>
 
-        <div className="p-4 rounded-lg border border-white/10 bg-[#121214] flex items-center justify-between">
-          <div><div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Cost</div>
-            <div className="font-display text-2xl font-bold text-[#FBBF24]">{cost} credits</div></div>
-          <Button data-testid="animate-btn" onClick={generate} disabled={loading} className="bg-[#FA5252] hover:bg-[#E03131] rounded-lg px-6">
-            {loading ? <Loader2 className="animate-spin mr-2" size={14} /> : null} Animate
-          </Button>
-        </div>
+       <CreditInfo
+  balance={user?.credits ?? 0}
+  cost={cost}
+  loading={loading}
+  actionLabel="Animate Image"
+  onAction={generate}
+/>
       </div>
 
       <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-6 min-h-[400px]" data-testid="video-preview">
