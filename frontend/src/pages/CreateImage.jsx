@@ -9,9 +9,7 @@ import { useState } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-<PromptTemplates
-  onSelect={(value) => setPrompt(value)}
-/>
+
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Sparkles, Download, RefreshCw, Loader2 } from "lucide-react";
@@ -83,6 +81,9 @@ const queue = loading
         </div>
 
         <div className="space-y-3">
+           <PromptTemplates
+        onSelect={(value) => setPrompt(value)}
+    />
           <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">Prompt</label>
           <Textarea data-testid="prompt-input" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={5}
             placeholder="A moonlit village where paper lanterns float above cobblestone streets, cinematic, dreamy…"
@@ -156,15 +157,22 @@ const queue = loading
   actionLabel="Generate Images"
   onAction={generate}
 />
-          <div><div className="text-xs uppercase tracking-[0.2em] text-zinc-500">Cost</div>
-            <div className="font-display text-2xl font-bold text-[#FBBF24]">{cost} credits</div></div>
-          <Button data-testid="generate-btn" onClick={generate} disabled={loading} className="bg-[#FA5252] hover:bg-[#E03131] text-white rounded-lg px-6">
+         
             {loading ? <Loader2 className="animate-spin mr-2" size={14} /> : null} Generate
           </Button>
         </div>
       </div>
 
       <div className="rounded-xl border border-white/[0.08] bg-[#121214] p-6 min-h-[400px]" data-testid="results-gallery">
+      <GenerationStats
+  images={results.length}
+  videos={0}
+  creditsUsed={cost}
+  runs={results.length}
+/>
+  <GenerationQueue
+  items={queue}
+/>
     <GalleryToolbar
   query={gallerySearch}
   onQueryChange={setGallerySearch}
@@ -180,15 +188,7 @@ const queue = loading
             ))}
           </div>
         )}
-  <GenerationStats
-  images={results.length}
-  videos={0}
-  creditsUsed={cost}
-  runs={results.length}
-/>
-  <GenerationQueue
-  items={queue}
-/>
+
         {!loading && results.length === 0 && (
           <div className="text-zinc-500 text-sm">Your generations will appear here.</div>
         )}
