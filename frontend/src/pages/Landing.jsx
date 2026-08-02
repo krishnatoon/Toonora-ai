@@ -126,7 +126,7 @@ export default function Landing() {
       </section>
 
       <footer className="border-t border-white/[0.05] py-10 text-center text-sm text-zinc-500">
-        <div>© 2026 Toonora AI · Turn ideas  animated worlds.</div>
+        <div>© 2026 Toonora AI · Turn ideas into animated worlds.</div>
       </footer>
     </div>
   );
